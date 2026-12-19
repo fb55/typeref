@@ -171,6 +171,8 @@ export interface Declaration {
   implements?: Type[];
   /** The member of a base type this one was copied from. */
   inheritedFrom?: Type;
+  /** A class's default constructor, which its declaration does not write. */
+  implicit?: boolean;
   /** The member of a base type this one replaces. */
   overwrites?: Type;
   /** References: the declaration exported under another name or path. */

@@ -253,11 +253,10 @@ export class Router {
     // Members in several categories are documented in the first.
     const pages = new Map<Declaration, string>();
     if (
-      // Default constructors, which have no source, don't count: they would
-      // split classes whose members' pages had not moved before.
-      children.filter(
-        (child) => child.kind !== "Constructor" || child.sources !== undefined,
-      ).length >= this.categoryPagesFrom &&
+      // Default constructors don't count: they would split classes whose
+      // members' pages had not moved before.
+      children.filter((child) => child.implicit !== true).length >=
+        this.categoryPagesFrom &&
       splittable.has(declaration.kind) &&
       isCategorized(children)
     ) {

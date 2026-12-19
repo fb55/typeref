@@ -1073,6 +1073,7 @@ class Converter {
       !heritage.some((clause) => clause.isExtends && !clause.isMerged)
     ) {
       const constructor = this.create("Constructor", "constructor");
+      constructor.implicit = true;
       constructor.signatures = [
         constructorSignature(declaration, {
           name: `new ${declaration.name}`,

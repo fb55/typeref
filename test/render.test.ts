@@ -151,9 +151,7 @@ describe("renderMarkdown of special cases", () => {
     const cache = project.modules[0].children!.find(
       (child) => child.name === "Cache",
     )!;
-    const declared = cache.children!.filter(
-      (child) => child.kind !== "Constructor" || child.sources !== undefined,
-    );
+    const declared = cache.children!.filter((child) => child.implicit !== true);
     expect([
       cache.children!.length - declared.length,
       [
