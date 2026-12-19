@@ -1,12 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
-- Preserve TypeDoc fragment links in HTML documentation, including overloads,
-  type parameters, sections, block tags, module exports, and README headings.
-- Write the HTML hierarchy summary for related classes and interfaces.
-- Document default constructors for classes with no explicit constructor or
-  superclass.
+- Links into sites that TypeDoc built land on the section they pointed to,
+  not only on the page: HTML pages carry TypeDoc's anchors for overloads
+  (`#findone-1`), type parameters, sections, tags, the export index and README
+  headings, next to typeref's own.
+- `hierarchy.html` shows how the project's classes and interfaces extend each
+  other, as TypeDoc's did.
+- Classes that write no constructor and extend no class document their default
+  one.
 
 ## 0.2.0
 
