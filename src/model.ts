@@ -26,6 +26,40 @@ export type Kind =
   | "TypeLiteral"
   | "Reference";
 
+/** Order of kinds, as TypeDoc sorts them. */
+export const kindOrder: readonly Kind[] = [
+  "Module",
+  "Namespace",
+  "Enum",
+  "EnumMember",
+  "Class",
+  "Interface",
+  "TypeAlias",
+  "Constructor",
+  "Property",
+  "Variable",
+  "Function",
+  "Accessor",
+  "Method",
+  "Reference",
+];
+
+/**
+ * @param left A declaration.
+ * @param right Another declaration.
+ * @returns Their order: by kind, instance members first, then by name.
+ */
+export function compareDeclarations(
+  left: Declaration,
+  right: Declaration,
+): number {
+  return (
+    kindOrder.indexOf(left.kind) - kindOrder.indexOf(right.kind) ||
+    Number(Boolean(left.flags.static)) - Number(Boolean(right.flags.static)) ||
+    left.name.localeCompare(right.name)
+  );
+}
+
 /** Where a link goes. */
 export type Target =
   /** A declaration of the documented project, by its {@link Declaration.id}. */

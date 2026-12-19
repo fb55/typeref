@@ -25,19 +25,20 @@ import type {
 
 import { parseComment } from "./comment.ts";
 import { globalUrl } from "./globals.ts";
-import type {
-  Comment,
-  Declaration,
-  Kind,
-  Module,
-  Parameter,
-  Project,
-  Signature,
-  Source,
-  Target,
-  TupleElement,
-  Type,
-  TypeParameter,
+import {
+  compareDeclarations,
+  type Comment,
+  type Declaration,
+  type Kind,
+  type Module,
+  type Parameter,
+  type Project,
+  type Signature,
+  type Source,
+  type Target,
+  type TupleElement,
+  type Type,
+  type TypeParameter,
 } from "./model.ts";
 import {
   builtinPage,
@@ -79,24 +80,6 @@ export interface ConvertOptions {
 }
 
 type Declared = Extract<Symbol, { kind: "declaration" }>;
-
-/** Order of kinds, as TypeDoc sorts them. */
-const kindOrder: Kind[] = [
-  "Module",
-  "Namespace",
-  "Enum",
-  "EnumMember",
-  "Class",
-  "Interface",
-  "TypeAlias",
-  "Constructor",
-  "Property",
-  "Variable",
-  "Function",
-  "Accessor",
-  "Method",
-  "Reference",
-];
 
 /** Directories of TypeDoc's sites, by kind: where a dependency's page is. */
 const kindDirectories: Partial<Record<Kind, string>> = {
@@ -157,19 +140,6 @@ interface FunctionLike {
  */
 const textOf = (file: SourceFile, node: Node): string =>
   file.text.slice(node.start, node.end);
-
-/**
- * @param left A declaration.
- * @param right Another declaration.
- * @returns Their order: by kind, instance members first, then by name.
- */
-function compare(left: Declaration, right: Declaration): number {
-  return (
-    kindOrder.indexOf(left.kind) - kindOrder.indexOf(right.kind) ||
-    Number(Boolean(left.flags.static)) - Number(Boolean(right.flags.static)) ||
-    left.name.localeCompare(right.name)
-  );
-}
 
 /**
  * @param file The file a member is in.
@@ -425,6 +395,34 @@ function describeParameters(comment: Comment, signature: Signature): void {
 }
 
 /**
+ * @param declaration The class being constructed.
+ * @param signature Its explicit or default construct signature.
+ * @returns The signature with the class's type parameters and instance type.
+ */
+function constructorSignature(
+  declaration: Declaration,
+  signature: Signature,
+): Signature {
+  const returns: Type = {
+    type: "reference",
+    name: declaration.name,
+    target: { kind: "declaration", id: declaration.id },
+  };
+  if (declaration.typeParameters) {
+    signature.typeParameters = declaration.typeParameters.map((parameter) => ({
+      ...parameter,
+    }));
+    returns.typeArguments = declaration.typeParameters.map((parameter) => ({
+      type: "reference",
+      name: parameter.name,
+      typeParameter: true,
+    }));
+  }
+  signature.returns = returns;
+  return signature;
+}
+
+/**
  * Makes the sources' paths relative to the directory the project's own
  * sources share.
  *
@@ -626,7 +624,9 @@ class Converter {
     for (const declaration of this.byId.values()) this.applyTags(declaration);
     // Members of object types once `@enum` has read them in order.
     for (const declaration of this.byId.values()) {
-      if (declaration.kind !== "Enum") declaration.children?.sort(compare);
+      if (declaration.kind !== "Enum") {
+        declaration.children?.sort(compareDeclarations);
+      }
     }
     relativizeSources(this.modules);
     const project: Project = {
@@ -1067,6 +1067,20 @@ class Converter {
             member.type === "MethodDefinition" && member.kind === "constructor",
         ),
     );
+    if (
+      declaration.kind === "Class" &&
+      !hasConstructor &&
+      !heritage.some((clause) => clause.isExtends && !clause.isMerged)
+    ) {
+      const constructor = this.create("Constructor", "constructor");
+      constructor.signatures = [
+        constructorSignature(declaration, {
+          name: `new ${declaration.name}`,
+          parameters: [],
+        }),
+      ];
+      this.adopt(declaration, constructor);
+    }
     for (const clause of heritage) {
       // Merged declarations may repeat a base.
       const { end } = clause.typeArguments ?? clause.expression;
@@ -1475,32 +1489,18 @@ class Converter {
     switch (kind) {
       case "Constructor": {
         member.name = "constructor";
-        member.signatures = (nodes as MethodDefinition[]).map((node) => {
-          const signature = this.signature(
-            file,
-            node.value,
-            `new ${parent.name}`,
-            member,
-            node,
-          );
-          const returns: Type = {
-            type: "reference",
-            name: parent.name,
-            target: { kind: "declaration", id: parent.id },
-          };
-          if (parent.typeParameters) {
-            signature.typeParameters = parent.typeParameters.map(
-              (parameter) => ({ ...parameter }),
-            );
-            returns.typeArguments = parent.typeParameters.map((parameter) => ({
-              type: "reference",
-              name: parameter.name,
-              typeParameter: true,
-            }));
-          }
-          signature.returns = returns;
-          return signature;
-        });
+        member.signatures = (nodes as MethodDefinition[]).map((node) =>
+          constructorSignature(
+            parent,
+            this.signature(
+              file,
+              node.value,
+              `new ${parent.name}`,
+              member,
+              node,
+            ),
+          ),
+        );
         break;
       }
       case "Method": {
@@ -2164,8 +2164,14 @@ class Converter {
         describeParameters(comment, declaration.type.signature);
       }
     }
+    // TypeDoc displays parameter tags on declarations with opaque types
+    // (such as a variable whose callable type is a reference).
+    const opaqueType =
+      owner.kind === "declaration" &&
+      (owner.declaration.type?.type === "reference" ||
+        owner.declaration.type?.type === "query");
     comment.blockTags = comment.blockTags.filter(
-      (tag) => tag.tag !== "@param" && tag.tag !== "@typeParam",
+      (tag) => tag.tag !== "@typeParam" && (opaqueType || tag.tag !== "@param"),
     );
     const { flags } = owner.declaration;
     if (comment.modifierTags.includes("@readonly")) {

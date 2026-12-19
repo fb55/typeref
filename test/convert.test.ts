@@ -679,7 +679,7 @@ describe("round 29", () => {
   it.each([
     ["Client", ["read", "reset"]],
     ["Tagged", ["tag"]],
-    ["Merged", ["value"]],
+    ["Merged", ["constructor", "value"]],
     ["SubMerged", ["value"]],
     ["Product", ["result"]],
     ["MixedClient", ["read", "configure"]],
@@ -697,7 +697,9 @@ describe("round 33", () => {
     (name) => {
       expect(
         query(fixture(["round33"]), name).children!.map((child) => child.name),
-      ).toStrictEqual(["optional"]);
+      ).toStrictEqual(
+        name === "Service" ? ["constructor", "optional"] : ["optional"],
+      );
     },
   );
 });
@@ -779,7 +781,9 @@ describe("round 45", () => {
     const ids = ["static", "instance"].map(
       (kind) =>
         parser.children!.find(
-          (child) => Boolean(child.flags.static) === (kind === "static"),
+          (child) =>
+            child.name === "parse" &&
+            Boolean(child.flags.static) === (kind === "static"),
         )!.id,
     );
     expect(

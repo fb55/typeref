@@ -759,7 +759,7 @@ main h2 {
 }
 
 /* Where a link to the member lands. */
-.member-name:target .anchor {
+.member-name:is(:target, :has(> .fragment-alias:target)) .anchor {
   color: var(--accent);
 }
 
@@ -1181,12 +1181,20 @@ img {
 }
 
 /* Arriving at a member, it glows briefly, a little wider than its text. */
-.member:has(> .member-header > .member-name:target) {
+.member:has(
+  > .member-header > .member-name:target,
+  > .member-header > .member-name > .fragment-alias:target
+) {
   animation: arrive 2s ease-out;
 }
 
 /* Its glow lands clear of the sticky bars above it. */
-.member-name {
+.fragment-alias {
+  display: inline-block;
+}
+
+.member-name,
+.fragment-alias {
   scroll-margin-top: 1.25rem;
 }
 

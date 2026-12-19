@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Preserve TypeDoc fragment links in HTML documentation, including overloads,
+  type parameters, sections, block tags, module exports, and README headings.
+- Write the HTML hierarchy summary for related classes and interfaces.
+- Document default constructors for classes with no explicit constructor or
+  superclass.
+
 ## 0.2.0
 
 - A redesigned HTML theme that works on every screen: the navigation is a

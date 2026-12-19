@@ -12,13 +12,15 @@ import { toString } from "mdast-util-to-string";
 import { gfm } from "micromark-extension-gfm";
 
 import { firstParagraph } from "../comment.ts";
-import type {
-  Comment,
-  Declaration,
-  Kind,
-  Part,
-  Signature,
-  Target,
+import {
+  compareDeclarations,
+  kindOrder,
+  type Comment,
+  type Declaration,
+  type Kind,
+  type Part,
+  type Signature,
+  type Target,
 } from "../model.ts";
 
 /** Names of kinds, for titles: `Class: Cheerio`. */
@@ -58,6 +60,10 @@ const groupTitles: Record<Kind, string> = {
   TypeLiteral: "Type Literals",
   Reference: "References",
 };
+
+const groupOrder = new Map(
+  kindOrder.map((kind, index) => [groupTitles[kind], index]),
+);
 
 /** Block tags shown elsewhere, or not at all. */
 const hiddenTags = new Set([
@@ -205,19 +211,44 @@ export function sections(members: Declaration[], owner?: Comment): Section[] {
 }
 
 /**
+ * @param members The declarations on the page.
+ * @param owner The comment that may describe the sections.
+ * @returns Sections in TypeDoc's default HTML render order.
+ */
+export function htmlSections(
+  members: Declaration[],
+  owner?: Comment,
+): Section[] {
+  const result = sections(members.toSorted(compareDeclarations), owner);
+  if (isCategorized(members)) return result;
+  return result.toSorted(
+    (left, right) =>
+      (groupOrder.get(left.title) ?? groupOrder.size) -
+        (groupOrder.get(right.title) ?? groupOrder.size) ||
+      left.title.localeCompare(right.title),
+  );
+}
+
+/**
  * @param comment A comment.
+ * @param options Whether to use TypeDoc's HTML tag names and headings.
  * @returns Its block tags to show, with their titles.
  */
 export function blockTags(
   comment: Comment | undefined,
+  options: { html?: boolean; includeReturns?: boolean } = {},
 ): { title: string; content: Part[] }[] {
   const tags = (comment?.blockTags ?? []).filter(
-    (block) => !hiddenTags.has(block.tag),
+    (block) =>
+      (!hiddenTags.has(block.tag) ||
+        (options.includeReturns === true && block.tag === "@returns")) &&
+      (options.html === true ||
+        (block.tag !== "@param" && block.tag !== "@typeParam")),
   );
   // Several `@see` tags are one list, where the first one is.
   const see = tags.filter((block) => block.tag === "@see");
   return tags.flatMap((block) => {
-    if (block.tag === "@see" && see.length > 1) {
+    if (!options.html && block.tag === "@see" && see.length > 1) {
       if (block !== see[0]) return [];
       const content: Part[] = [];
       for (const tag of see) {
@@ -228,12 +259,19 @@ export function blockTags(
       }
       return [{ title: "See", content }];
     }
+    const name =
+      block.tag === "@defaultValue" || block.tag === "@default"
+        ? "Default"
+        : block.tag.charAt(1).toUpperCase() + block.tag.slice(2);
+    const title = options.html
+      ? name.replaceAll(/(?<=[a-z])(?=[A-Z])/gu, " ")
+      : name;
     return [
       {
         title:
-          block.tag === "@defaultValue" || block.tag === "@default"
-            ? "Default"
-            : block.tag.charAt(1).toUpperCase() + block.tag.slice(2),
+          options.html && block.name !== undefined && block.name !== ""
+            ? `${title}: ${block.name}`
+            : title,
         content:
           block.tag === "@example" ? caption(block.content) : block.content,
       },
@@ -435,4 +473,20 @@ export function signaturesOf(declaration: Declaration): Signature[] {
     return [declaration.type.signature];
   }
   return [];
+}
+
+/**
+ * @param children The inline contents of a Markdown heading.
+ * @returns Its text for TypeDoc's slugger, including image labels and omitting code and HTML.
+ */
+export function headingText(children: PhrasingContent[]): string {
+  return children
+    .map((node) => {
+      if (node.type === "text") return node.value;
+      if (node.type === "image" || node.type === "imageReference") {
+        return node.alt ?? "";
+      }
+      return "children" in node ? headingText(node.children) : "";
+    })
+    .join("");
 }

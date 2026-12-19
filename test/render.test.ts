@@ -268,7 +268,7 @@ describe("renderHtml", () => {
         "Outer.Deep.Options": "interfaces/Outer.Deep.Options.html",
         "Outer.Deep.Options.b": "interfaces/Outer.Deep.Options.html#b",
         // Static members, as `typeof Schema.parse` refers to them.
-        "Schema.parse": "classes/Schema.html#parse-1",
+        "Schema.parse": "classes/Schema.html#parse-2",
       },
     });
   });
@@ -296,7 +296,9 @@ describe("renderHtml", () => {
       1,
       false,
       ['href="#a"', 'href="#b"', 'href="#index"', 'href="#other"'],
-      expect.stringContaining('<h2 id="a"><a href="Multi/a.html">A</a></h2>'),
+      expect.stringContaining(
+        '<h2 id="a"><span class="fragment-alias" id="a-1"></span><a href="Multi/a.html">A</a></h2>',
+      ),
       1,
     ]);
   });
@@ -353,11 +355,11 @@ describe("renderHtml", () => {
       pages.map((page) => [
         page.includes("Loads by ID."),
         page.includes("The ID."),
-        page.includes("__type"),
+        page.includes('id="__type"'),
       ]),
     ).toStrictEqual([
       [true, true, false],
-      [true, true, false],
+      [true, true, true],
     ]);
   });
 
@@ -584,5 +586,126 @@ describe("comment Markdown", () => {
         link,
       ).map((node) => (node.type === "text" ? node.value : node.type)),
     ).toStrictEqual(["First line.", " ", "foo();"]);
+  });
+});
+
+describe("TypeDoc HTML fragments", () => {
+  it("links to overloads and their type parameters, reserving them before headings", async () => {
+    const files = await renderHtml({
+      name: "p",
+      modules: [
+        {
+          id: 1,
+          kind: "Module",
+          name: "p",
+          flags: {},
+          children: [
+            {
+              id: 2,
+              kind: "Function",
+              name: "lookup",
+              flags: {},
+              signatures: [
+                {
+                  name: "lookup",
+                  parameters: [],
+                  typeParameters: [{ name: "T" }],
+                  comment: {
+                    summary: [{ kind: "text", text: "## Lookup" }],
+                    blockTags: [
+                      {
+                        tag: "@example",
+                        content: [{ kind: "text", text: "An example." }],
+                      },
+                    ],
+                    modifierTags: [],
+                  },
+                },
+                { name: "lookup", parameters: [] },
+              ],
+            },
+            {
+              id: 3,
+              kind: "Interface",
+              name: "Options",
+              flags: {},
+              children: [
+                { id: 4, kind: "Property", name: "properties", flags: {} },
+                { id: 5, kind: "Property", name: "a.b", flags: {} },
+                { id: 6, kind: "Property", name: "ab", flags: {} },
+                { id: 7, kind: "Property", name: "a  b", flags: {} },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const lookup = files.get("functions/lookup.html")!;
+    expect(lookup).toContain('<div class="signature-block" id="lookup">');
+    expect(lookup).toContain('<div class="signature-block" id="lookup-1">');
+    expect(lookup).toContain('<h2 id="lookup-2">Lookup</h2>');
+    expect(lookup).toContain(
+      '<dt id="lookupt"><code><span class="n">T</span></code></dt>',
+    );
+    expect(lookup).toContain(
+      '<h2 class="detail-title" id="example">Example</h2>',
+    );
+
+    const options = files.get("interfaces/Options.html")!;
+    expect(options).toContain(
+      '<h2 id="properties-2"><span class="fragment-alias" id="properties-1"></span>Properties</h2>',
+    );
+    expect(options).toContain('<h3 class="member-name" id="properties">');
+    expect(options).toContain(
+      '<h3 class="member-name" id="a-b"><span class="fragment-alias" id="a--b"></span>',
+    );
+    expect(options).toContain('<a class="anchor" href="#ab">a.<wbr>b</a>');
+    expect(options).toContain('<a class="anchor" href="#ab-1">ab</a>');
+    expect(options.match(/ id="ab-1"/gu)).toHaveLength(1);
+    expect(files.get("index.html")).toContain(
+      '<dt id="lookup"><a href="functions/lookup.html">',
+    );
+    expect(files.get("index.html")).toContain(
+      '<h2 id="functions">Functions</h2>',
+    );
+  });
+
+  it("retains GitHub README anchors and adds TypeDoc fragments for headings", async () => {
+    const files = await renderHtml({
+      name: "p",
+      readme: "## Install `pkg`\n\n## Install `other`\n\n## Pkg ![CI](ci.svg)",
+      modules: [],
+    });
+    const readme = files.get("index.html")!;
+    expect(readme).toContain(
+      '<h2 id="install-pkg"><span class="fragment-alias" id="install"></span>',
+    );
+    expect(readme).toContain(
+      '<h2 id="install-other"><span class="fragment-alias" id="install-1"></span>',
+    );
+    expect(readme).toContain(
+      '<h2 id="pkg"><span class="fragment-alias" id="pkg-ci"></span>',
+    );
+    expect(files.has("hierarchy.html")).toBe(false);
+  });
+
+  it("links to the default constructor of a class without a superclass", async () => {
+    const files = await renderHtml(fixture(["rendering"]));
+    const page = files.get("classes/Cache.html")!;
+    expect(page).toContain('<h3 class="member-name" id="constructor">');
+    expect(page).toContain(
+      '<div class="signature-block" id="constructorcache">',
+    );
+  });
+
+  it("writes the hierarchy with TypeDoc's qualified member IDs", async () => {
+    const files = await renderHtml(fixture(["classes", "heritage"]));
+    const hierarchy = files.get("hierarchy.html")!;
+    expect(hierarchy).toContain(
+      '<li id="classes.Base"><a href="classes/classes.Base.html">Base</a><ul>',
+    );
+    expect(hierarchy).toContain(
+      '<li id="classes.Derived"><a href="classes/classes.Derived.html">Derived</a>',
+    );
   });
 });
