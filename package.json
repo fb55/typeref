@@ -67,7 +67,7 @@
     "micromark-extension-gfm": "^3.0.0",
     "oxc-parser": "^0.160.0",
     "oxc-resolver": "^11.24.2",
-    "shiki": "^4.6.0"
+    "shiki": "^4.6.1"
   },
   "devDependencies": {
     "@types/mdast": "^4.0.4",
