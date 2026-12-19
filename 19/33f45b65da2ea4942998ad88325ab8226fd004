@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_01416be87042f9::t_3f9518d7b3e05a 3,5-12
+package-lock.json
+  s_01416be87042f9::t_0f1f5feeac783e 3,9
+package.json
+  s_01416be87042f9::t_3ff9e35fa92aba 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1933f45b65da2ea4942998ad88325ab8226fd004",
+  "prompts": {},
+  "sessions": {
+    "s_01416be87042f9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f09708ce-ade4-47f5-886a-a33e8db194c7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
