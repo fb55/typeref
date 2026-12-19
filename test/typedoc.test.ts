@@ -162,7 +162,9 @@ describe("modifier tags", () => {
   });
 
   it("removes a hidden getter or setter on its own", () => {
-    const accessors = query(project, "HiddenAccessors").children!;
+    const accessors = query(project, "HiddenAccessors").children!.filter(
+      (child) => child.kind === "Accessor",
+    );
     expect(
       accessors.map((child) => [child.name, Boolean(child.setSignature)]),
     ).toStrictEqual([

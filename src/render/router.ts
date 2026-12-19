@@ -11,7 +11,10 @@ import GithubSlugger, { slug as toSlug } from "github-slugger";
 
 import type { Declaration, Kind, Project } from "../model.ts";
 import type { SymbolIndex } from "../symbols.ts";
+import { PageAnchors } from "./anchors.ts";
 import { isCategorized, sections, type Section } from "./shared.ts";
+
+export type { PageAnchors } from "./anchors.ts";
 
 /** The directories of pages, by kind. */
 const directories: Partial<Record<Kind, string>> = {
@@ -34,7 +37,7 @@ export interface Page {
    * The README, the index of the project's exports, a declaration, or a
    * category of its members.
    */
-  kind: "readme" | "index" | "declaration" | "category";
+  kind: "readme" | "index" | "declaration" | "category" | "hierarchy";
   /** For categories: the members documented on the page. */
   section?: Section;
 }
@@ -96,11 +99,14 @@ export class Router {
   private readonly byId = new Map<number, Declaration>();
   private readonly fileNames = new Set<string>();
   private readonly categories = new Map<Declaration, Page[]>();
+  private readonly legacyAnchors = new Map<Declaration, string>();
   /** Members' anchors on the index of their categories' pages. */
   private readonly indexAnchors = new Map<Declaration, string>();
   private readonly categoryPagesFrom: number;
   /** Anchors used on each page. */
   private readonly sluggers = new Map<string, GithubSlugger>();
+  /** TypeDoc fragment IDs for HTML pages. */
+  readonly htmlAnchors: Map<Page, PageAnchors> = new Map<Page, PageAnchors>();
   /** The URL of the project's index of exports. */
   readonly indexUrl: string;
   private readonly extension: string;
@@ -129,6 +135,71 @@ export class Router {
     for (const module of topLevel(project)) {
       this.route(module, undefined, this.indexUrl);
     }
+    if (extension === ".html") this.reserveHtmlAnchors();
+  }
+
+  private reserveHtmlAnchors(): void {
+    for (const page of this.pages) {
+      const anchors = new PageAnchors();
+      this.htmlAnchors.set(page, anchors);
+      const root = page.declaration;
+      const children =
+        page.kind === "index"
+          ? topLevel(this.project)
+          : (page.section?.members ?? root?.children ?? []);
+      anchors.reserve(
+        page.kind === "category" ? undefined : root,
+        children.filter(
+          (member) =>
+            !this.hasPage(member) &&
+            (page.kind !== "category" ||
+              this.urls.get(member)?.split("#")[0] === page.url),
+        ),
+      );
+      for (const member of [
+        ...children,
+        ...(root ? objectMembers(root) : []),
+      ]) {
+        const id = anchors.reflections.get(member);
+        if (id === undefined) continue;
+        const oldUrl = this.urls.get(member);
+        const [url, legacy] = oldUrl?.split("#") ?? [];
+        if (url === page.url && legacy !== undefined) {
+          this.legacyAnchors.set(member, legacy);
+          this.urls.set(member, `${page.url}#${id}`);
+        } else if (
+          root &&
+          this.categories.has(root) &&
+          page.kind !== "category"
+        ) {
+          this.indexAnchors.set(member, id);
+        }
+      }
+    }
+  }
+
+  /**
+   * @param member A member with an HTML fragment.
+   * @returns The fragment originally used by typeref.
+   */
+  legacyAnchor(member: Declaration): string | undefined {
+    return this.legacyAnchors.get(member);
+  }
+
+  /**
+   * @param declaration A declaration with a page.
+   * @returns Its name qualified by its module or namespace, as on the hierarchy page.
+   */
+  qualifiedName(declaration: Declaration): string {
+    const names: string[] = [];
+    for (
+      let item: Declaration | undefined = declaration;
+      item;
+      item = this.parents.get(item)
+    ) {
+      names.unshift(item.name);
+    }
+    return names.join(".");
   }
 
   private fileName(base: string): string {
@@ -182,7 +253,10 @@ export class Router {
     // Members in several categories are documented in the first.
     const pages = new Map<Declaration, string>();
     if (
-      children.length >= this.categoryPagesFrom &&
+      // Default constructors don't count: they would split classes whose
+      // members' pages had not moved before.
+      children.filter((child) => child.implicit !== true).length >=
+        this.categoryPagesFrom &&
       splittable.has(declaration.kind) &&
       isCategorized(children)
     ) {

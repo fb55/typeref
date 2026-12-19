@@ -40,8 +40,8 @@ describe("Router", () => {
       router.url(other),
     ]).toStrictEqual([
       ["index.html", "classes/Foo.html", "classes/foo-1.html"],
-      "classes/Foo.html#get",
       "classes/Foo.html#get-1",
+      "classes/Foo.html#get",
     ]);
   });
 
