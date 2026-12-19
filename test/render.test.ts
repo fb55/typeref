@@ -146,6 +146,24 @@ describe("renderMarkdown of special cases", () => {
     ]);
   });
 
+  it("does not count default constructors toward category pages", () => {
+    const project = fixture(["rendering"]);
+    const cache = project.modules[0].children!.find(
+      (child) => child.name === "Cache",
+    )!;
+    const declared = cache.children!.filter(
+      (child) => child.kind !== "Constructor" || child.sources !== undefined,
+    );
+    expect([
+      cache.children!.length - declared.length,
+      [
+        ...renderMarkdown(project, {
+          categoryPages: declared.length + 1,
+        }).keys(),
+      ].some((path) => path.startsWith("classes/Cache/")),
+    ]).toStrictEqual([1, false]);
+  });
+
   it("describes properties of function types as functions", () => {
     expect(
       renderMarkdown(fixture(["rendering"])).get("interfaces/Handlers.md"),
