@@ -9,7 +9,12 @@
  */
 import GithubSlugger, { slug as toSlug } from "github-slugger";
 
-import type { Declaration, Kind, Project } from "../model.ts";
+import {
+  compareDeclarations,
+  type Declaration,
+  type Kind,
+  type Project,
+} from "../model.ts";
 import type { SymbolIndex } from "../symbols.ts";
 import { PageAnchors } from "./anchors.ts";
 import { isCategorized, sections, type Section } from "./shared.ts";
@@ -97,6 +102,17 @@ const mergedKinds: Kind[] = [
 function mergedRank(kind: Kind): number {
   const index = mergedKinds.indexOf(kind);
   return index === -1 ? mergedKinds.length : index;
+}
+
+/**
+ * @param left A declaration.
+ * @param right Another declaration.
+ * @returns Their order: static members first.
+ */
+function staticFirst(left: Declaration, right: Declaration): number {
+  return (
+    Number(right.flags.static ?? false) - Number(left.flags.static ?? false)
+  );
 }
 
 /**
@@ -354,27 +370,39 @@ export class Router {
           : declaration
         )?.kind ?? declaration.kind,
       );
-    // `Class.member` is the static member, as in TypeDoc's references. Of a
-    // type and a value with a name, and their members, the one typeref
-    // documented both as before it gave them pages of their own.
-    const ordered = (declarations: Declaration[]): Declaration[] =>
-      declarations.toSorted(
-        (left, right) =>
-          Number(right.flags.static ?? false) -
-            Number(left.flags.static ?? false) || rank(left) - rank(right),
+    // `Class.member` is the static member, as in TypeDoc's references.
+    // Declarations sharing a name, a type and a value, are indexed as typeref
+    // indexed them as one before they had pages of their own: as the one
+    // that ranks first, with the members of all, sorted as it sorted them.
+    const groups = (declarations: Declaration[]): Declaration[][] => {
+      const byName = new Map<string, Declaration[]>();
+      for (const declaration of declarations.toSorted(staticFirst)) {
+        const group = byName.get(declaration.name);
+        if (group) group.push(declaration);
+        else byName.set(declaration.name, [declaration]);
+      }
+      return [...byName.values()].map((group) =>
+        group.toSorted(
+          (left, right) => staticFirst(left, right) || rank(left) - rank(right),
+        ),
       );
-    const visit = (declaration: Declaration, prefix: string): void => {
-      const name = `${prefix}${declaration.name}`;
-      const url = this.url(declaration);
+    };
+    const visit = (group: Declaration[], prefix: string): void => {
+      const name = `${prefix}${group[0].name}`;
+      const url = group
+        .map((declaration) => this.url(declaration))
+        .find((candidate) => candidate !== undefined);
       if (url !== undefined && !symbols.has(name)) symbols.set(name, url);
+      const own = group.flatMap((declaration) => declaration.children ?? []);
       const children = [
-        ...(declaration.children ?? []),
-        ...objectMembers(declaration),
+        // Each is sorted already; enums' members as they are declared.
+        ...(group.length > 1 ? own.toSorted(compareDeclarations) : own),
+        ...group.flatMap((declaration) => objectMembers(declaration)),
       ];
-      for (const child of ordered(children)) visit(child, `${name}.`);
+      for (const members of groups(children)) visit(members, `${name}.`);
     };
     for (const module of this.project.modules) {
-      for (const child of ordered(module.children ?? [])) visit(child, "");
+      for (const group of groups(module.children ?? [])) visit(group, "");
     }
     return { version: 1, symbols: Object.fromEntries(symbols) };
   }

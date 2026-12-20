@@ -324,6 +324,8 @@ describe("renderHtml", () => {
         ["merged.x", "variables/merged.x.html"],
         ["Alias", "variables/Kind.html"],
         ["Box.value", "variables/Box.html#value"],
+        ["N.x", "classes/N.x.html"],
+        ["C.Tool", "classes/C.html#tool"],
       ]),
     });
   });

@@ -26,3 +26,15 @@ export type AliasLinked = number;
 export type SelfKind = self.Kind;
 export type Box = { value: string };
 export declare const Box: { value: number };
+export interface N {
+  x: string;
+}
+export declare namespace N {
+  class x {}
+}
+export declare class C {
+  static Tool: number;
+}
+export declare namespace C {
+  type Tool = string;
+}
