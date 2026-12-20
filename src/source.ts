@@ -22,8 +22,17 @@ interface Repository {
   revision: string;
 }
 
+/** A source file, and where its lines start. */
+interface SourceText {
+  text: string;
+  lineStarts: number[];
+}
+
+/** Line breaks, as JavaScript and source maps count them. */
+const lineBreak = /\r\n?|[\n\u2028\u2029]/gu;
+
 /**
- * @param text A source file.
+ * @param source A source file.
  * @param line The line of a block comment's start, starting at 0.
  * @param column The column of its start.
  * @returns The line of the code after the comment, past whitespace and
@@ -31,17 +40,15 @@ interface Repository {
  *   or code after it.
  */
 function afterComment(
-  text: string,
+  source: SourceText,
   line: number,
   column: number,
 ): number | undefined {
-  // Source maps count lines as JavaScript does.
-  const lineBreak = /\r\n?|[\n\u2028\u2029]/gu;
-  for (let index = 0; index < line; index++) {
-    if (lineBreak.exec(text) === null) return undefined;
-  }
+  const { text, lineStarts } = source;
+  const start = lineStarts[line];
+  if (start === undefined) return undefined;
   const comment = /\/\*[\s\S]*?\*\/(?:\s|\/\/.*|\/\*[\s\S]*?\*\/)*/uy;
-  comment.lastIndex = lineBreak.lastIndex + column;
+  comment.lastIndex = start + column;
   const skipped = comment.exec(text)?.[0];
   if (skipped === undefined || comment.lastIndex === text.length) {
     return undefined;
@@ -53,6 +60,7 @@ function afterComment(
 export class Sources {
   private readonly maps = new Map<string, TraceMap | undefined>();
   private readonly repositories = new Map<string, Repository | undefined>();
+  private readonly texts = new Map<string, SourceText | undefined>();
 
   /**
    * @param declarationFile The `.d.ts` file.
@@ -67,6 +75,39 @@ export class Sources {
       : undefined;
     this.maps.set(declarationFile, map);
     return map;
+  }
+
+  /**
+   * @param path A source file.
+   * @param content Its content, if the declaration map has it.
+   * @returns Its text and line starts; `undefined` if it cannot be read.
+   */
+  private getText(
+    path: string,
+    content: string | null | undefined,
+  ): SourceText | undefined {
+    if (this.texts.has(path)) return this.texts.get(path);
+    let text = content ?? undefined;
+    try {
+      text ??= readFileSync(path, "utf8");
+    } catch {
+      // Unreadable sources leave the declaration's place.
+    }
+    const source =
+      text === undefined
+        ? undefined
+        : {
+            text,
+            lineStarts: [
+              0,
+              ...Array.from(
+                text.matchAll(lineBreak),
+                (match) => match.index + match[0].length,
+              ),
+            ],
+          };
+    this.texts.set(path, source);
+    return source;
   }
 
   /**
@@ -118,10 +159,11 @@ export class Sources {
           comment === undefined ? undefined : map.resolvedSources[comment[1]];
         if (comment !== undefined && source?.startsWith("file:") === true) {
           const path = fileURLToPath(source);
-          const text =
-            map.sourcesContent?.[comment[1]] ??
-            (existsSync(path) ? readFileSync(path, "utf8") : "");
-          const after = afterComment(text, comment[2], comment[3]);
+          const text = this.getText(path, map.sourcesContent?.[comment[1]]);
+          const after =
+            text === undefined
+              ? undefined
+              : afterComment(text, comment[2], comment[3]);
           if (after !== undefined) return { file: path, line: after + 1 };
         }
       }
