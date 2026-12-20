@@ -290,6 +290,8 @@ if (CSS.supports("scroll-target-group: auto")) {
   sync();
   document.addEventListener("scrollend", sync);
   addEventListener("hashchange", sync);
+  // A collapsed list has nothing to scroll until it opens.
+  contents?.addEventListener("toggle", sync);
 }
 
 export {};
