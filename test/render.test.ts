@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { Target } from "../src/model.ts";
+import type { Comment, Target } from "../src/model.ts";
 import { loadProject } from "../src/project.ts";
 import { renderHtml } from "../src/render/html.ts";
 import { renderMarkdown } from "../src/render/markdown.ts";
@@ -213,7 +213,7 @@ describe("renderHtml", () => {
     const page = files.get("interfaces/Layout.html")!;
     expect([
       page.includes('id="main"'),
-      page.includes('<main id="Main"'),
+      page.includes('<main id="Main-Content"'),
     ]).toStrictEqual([true, true]);
   });
 
@@ -605,6 +605,18 @@ describe("comment Markdown", () => {
   });
 });
 
+/**
+ * @param title A category's title.
+ * @returns A comment putting a member in the category.
+ */
+function category(title: string): Comment {
+  return {
+    summary: [],
+    blockTags: [{ tag: "@category", content: [{ kind: "text", text: title }] }],
+    modifierTags: [],
+  };
+}
+
 describe("TypeDoc HTML fragments", () => {
   it("links to overloads and their type parameters, reserving them before headings", async () => {
     const files = await renderHtml({
@@ -722,6 +734,142 @@ describe("TypeDoc HTML fragments", () => {
     );
     expect(hierarchy).toContain(
       '<li id="classes.Derived"><a href="classes/classes.Derived.html">Derived</a>',
+    );
+  });
+
+  it("keeps the layout's IDs apart from classes' on the hierarchy", async () => {
+    const base = { type: "reference", name: "Main" } as const;
+    const files = await renderHtml({
+      name: "p",
+      modules: [
+        {
+          id: 1,
+          kind: "Module",
+          name: "p",
+          flags: {},
+          children: [
+            { id: 2, kind: "Class", name: "Main", flags: {} },
+            {
+              id: 3,
+              kind: "Class",
+              name: "Search",
+              flags: {},
+              extends: [{ ...base, target: { kind: "declaration", id: 2 } }],
+            },
+            {
+              id: 4,
+              kind: "Class",
+              name: "Site",
+              flags: {},
+              extends: [{ ...base, target: { kind: "declaration", id: 2 } }],
+            },
+          ],
+        },
+      ],
+    });
+    const ids = files.get("hierarchy.html")!.match(/ id="[^"]*"/gu)!;
+    expect(ids).toStrictEqual([...new Set(ids)]);
+    expect(ids).toStrictEqual(
+      expect.arrayContaining([' id="Main"', ' id="Search"', ' id="Site"']),
+    );
+  });
+
+  it("names the signatures of methods named like constructors after them", async () => {
+    const files = await renderHtml({
+      name: "p",
+      modules: [
+        {
+          id: 1,
+          kind: "Module",
+          name: "p",
+          flags: {},
+          children: [
+            {
+              id: 2,
+              kind: "Interface",
+              name: "Methods",
+              flags: {},
+              children: [
+                {
+                  id: 3,
+                  kind: "Method",
+                  name: "new value",
+                  flags: {},
+                  signatures: [
+                    {
+                      name: "new value",
+                      parameters: [],
+                      typeParameters: [{ name: "T" }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const page = files.get("interfaces/Methods.html")!;
+    expect(page).toContain('<h3 class="member-name" id="new-value">');
+    expect(page).toContain('<div class="signature-block" id="new-value-1">');
+    expect(page).toContain('<dt id="new-valuet">');
+  });
+
+  it("gives README headings their GitHub IDs before other headings' TypeDoc IDs", async () => {
+    const files = await renderHtml({
+      name: "p",
+      readme: "## Install `foo`\n\n## Install",
+      modules: [],
+    });
+    const readme = files.get("index.html")!;
+    expect(readme).toContain('<h2 id="install-foo">Install');
+    expect(readme).toContain(
+      '<h2 id="install"><span class="fragment-alias" id="install-1"></span>Install</h2>',
+    );
+    expect(readme.match(/ id="install"/gu)).toHaveLength(1);
+  });
+
+  it("keeps typeref's old anchors for members moved to category pages", async () => {
+    const files = await renderHtml(
+      {
+        name: "p",
+        modules: [
+          {
+            id: 1,
+            kind: "Module",
+            name: "p",
+            flags: {},
+            children: [
+              {
+                id: 2,
+                kind: "Interface",
+                name: "Options",
+                flags: {},
+                children: [
+                  {
+                    id: 3,
+                    kind: "Property",
+                    name: "a  b",
+                    flags: {},
+                    comment: category("A"),
+                  },
+                  {
+                    id: 4,
+                    kind: "Property",
+                    name: "c",
+                    flags: {},
+                    comment: category("B"),
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      { categoryPages: 2 },
+    );
+    expect(files.get("interfaces/Options.html")).toContain(
+      '<dt id="a-b"><span class="fragment-alias" id="a--b"></span><a href="Options/a.html#a-b">',
     );
   });
 });

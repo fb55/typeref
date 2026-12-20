@@ -137,7 +137,7 @@ function sourceLink(sources: Source[] | undefined): Result | undefined {
  * right after it, so pages show it in place from their first frame.
  */
 const restoreNavigation = `try {
-  const site = document.getElementById("Site");
+  const site = document.getElementById("Site-Navigation");
   const key = "typeref:nav:" + new URL(document.body.dataset.base, location.href).pathname;
   const restore = () => {
     site.scrollTop = Number(sessionStorage.getItem(key));
@@ -187,6 +187,11 @@ class HtmlWriter {
   private page = "";
   private anchors!: PageAnchors;
   private readonly aliases: (() => void)[] = [];
+  private readonly readmeHeadings: {
+    element: Element;
+    id: string;
+    github: string;
+  }[] = [];
   private readonly indexSections = new Map<
     string,
     { id: string; description: Child }
@@ -246,6 +251,7 @@ class HtmlWriter {
       this.page = page.url;
       this.anchors = this.router.htmlAnchors.get(page)!;
       this.aliases.length = 0;
+      this.readmeHeadings.length = 0;
       this.indexSections.clear();
       this.rendered.clear();
       this.sectionAnchors.clear();
@@ -273,6 +279,7 @@ class HtmlWriter {
         title = declaration.name;
         content = this.declarationPage(declaration);
       }
+      this.readmeAliases();
       for (const apply of this.aliases) apply();
       files.set(page.url, this.layout(title, content, page));
     }
@@ -334,23 +341,48 @@ class HtmlWriter {
       toString(node, { includeHtml: false, includeImageAlt: false }).trim(),
     );
     const heading = h(`h${node.depth}`, { id }, content);
-    if (github !== id) {
-      this.addAlias(heading, github, this.inReadme ? id : undefined);
+    if (github === id) return heading;
+    if (this.inReadme) {
+      this.readmeHeadings.push({ element: heading, id, github });
+    } else {
+      this.addAlias(heading, github);
     }
     return heading;
   }
 
-  private addAlias(
-    element: Element,
-    alias: string | undefined,
-    primary?: string,
-  ): void {
+  /**
+   * Gives README headings the IDs GitHub gives them, which the README's own
+   * links use, ahead of TypeDoc's IDs: one heading's TypeDoc ID can be
+   * another's GitHub ID.
+   */
+  private readmeAliases(): void {
+    const typedoc = new Set(this.readmeHeadings.map(({ id }) => id));
+    const github = new Set<string>();
+    for (const heading of this.readmeHeadings) {
+      if (
+        !this.anchors.used.has(heading.github) ||
+        typedoc.has(heading.github)
+      ) {
+        github.add(heading.github);
+        this.anchors.used.add(heading.github);
+      }
+    }
+    for (const { element, id, github: alias } of this.readmeHeadings) {
+      if (github.has(alias)) {
+        element.properties.id = alias;
+        if (!github.has(id)) element.children.unshift(fragmentAlias(id));
+      } else if (github.has(id)) {
+        element.properties.id = undefined;
+      }
+    }
+  }
+
+  private addAlias(element: Element, alias: string | undefined): void {
     if (alias === undefined || alias === element.properties.id) return;
     this.aliases.push(() => {
       if (this.anchors.used.has(alias)) return;
       this.anchors.used.add(alias);
-      if (primary !== undefined) element.properties.id = alias;
-      element.children.unshift(fragmentAlias(primary ?? alias));
+      element.children.unshift(fragmentAlias(alias));
     });
   }
 
@@ -455,13 +487,15 @@ class HtmlWriter {
             h(
               "body",
               { "data-base": base },
-              h("a.skip", { href: "#Main" }, "Skip to content"),
+              // The layout's IDs have capitals and a hyphen, so no slug and no
+              // name on the hierarchy page can take them.
+              h("a.skip", { href: "#Main-Content" }, "Skip to content"),
               h(
                 "header.top",
                 // Narrow screens show the site's navigation on demand.
                 h(
                   "button.menu-button",
-                  { type: "button", popovertarget: "Site" },
+                  { type: "button", popovertarget: "Site-Navigation" },
                   "Menu",
                 ),
                 h(
@@ -478,7 +512,7 @@ class HtmlWriter {
                     type: "button",
                     class: "search-button",
                     command: "show-modal",
-                    commandfor: "Search",
+                    commandfor: "Search-Dialog",
                     "aria-keyshortcuts": "Control+K Meta+K",
                   },
                   "Search ",
@@ -488,7 +522,7 @@ class HtmlWriter {
               h(
                 "div.layout",
                 h(
-                  "nav#Site.site",
+                  "nav#Site-Navigation.site",
                   { "aria-label": "API", popover: "auto" },
                   h(
                     "div.site-bar",
@@ -503,7 +537,7 @@ class HtmlWriter {
                       "button.close-button",
                       {
                         type: "button",
-                        popovertarget: "Site",
+                        popovertarget: "Site-Navigation",
                         popovertargetaction: "hide",
                       },
                       "Close",
@@ -514,10 +548,10 @@ class HtmlWriter {
                 // Before the first frame, which page transitions show.
                 h("script", restoreNavigation),
                 this.toc(page),
-                h("main#Main", { tabindex: "-1" }, content),
+                h("main#Main-Content", { tabindex: "-1" }, content),
               ),
               h(
-                "dialog#Search",
+                "dialog#Search-Dialog",
                 { closedby: "any", "aria-label": "Search" },
                 h(
                   "div.search-bar",
@@ -825,13 +859,17 @@ class HtmlWriter {
           : this.rendered.has(member)
             ? undefined
             : this.router.indexAnchor(member);
+      const term = h(
+        "dt",
+        { id, class: isDeprecated(member) ? "deprecated" : undefined },
+        href === undefined ? name : h("a", { href }, name),
+      );
+      if (url !== undefined && !this.rendered.has(member)) {
+        this.addAlias(term, this.router.legacyIndexAnchor(member));
+      }
       this.rendered.add(member);
       return [
-        h(
-          "dt",
-          { id, class: isDeprecated(member) ? "deprecated" : undefined },
-          href === undefined ? name : h("a", { href }, name),
-        ),
+        term,
         h(
           "dd",
           external

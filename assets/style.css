@@ -956,7 +956,7 @@ img {
 }
 
 /* Layout IDs are capitalized: slugs, being lowercase, never take them. */
-#Search {
+#Search-Dialog {
   width: min(40rem, 100% - 2rem);
   max-height: min(32rem, 100dvh - 4rem);
   margin: 4rem auto auto;
@@ -969,23 +969,23 @@ img {
 }
 
 /* The input stays in place while the results scroll. */
-#Search[open] {
+#Search-Dialog[open] {
   display: flex;
   flex-direction: column;
 }
 
 @media (width < 40rem) {
-  #Search {
+  #Search-Dialog {
     max-height: min(32rem, 100dvh - 1.5rem);
     margin-top: clamp(0.75rem, 6dvh, 4rem);
   }
 }
 
-#Search:modal {
+#Search-Dialog:modal {
   overscroll-behavior: contain;
 }
 
-#Search::backdrop {
+#Search-Dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
   background: rgb(0 0 0 / 40%);
@@ -1053,7 +1053,7 @@ img {
 
 /* Enter in the input opens the first result. */
 .results a:is(:hover, :focus-visible),
-#Search:has(input:focus) .results li:first-child a {
+#Search-Dialog:has(input:focus) .results li:first-child a {
   background: var(--surface);
 }
 
@@ -1306,19 +1306,19 @@ a {
 }
 
 /* Search opens with a fade, and a little drop where motion is welcome. */
-#Search[open] {
+#Search-Dialog[open] {
   opacity: 1;
   transition: opacity 0.15s ease-out;
 }
 
 @starting-style {
-  #Search[open] {
+  #Search-Dialog[open] {
     opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  #Search[open] {
+  #Search-Dialog[open] {
     translate: 0 0;
     transition:
       opacity 0.15s ease-out,
@@ -1326,20 +1326,20 @@ a {
   }
 
   @starting-style {
-    #Search[open] {
+    #Search-Dialog[open] {
       translate: 0 -0.5rem;
     }
   }
 }
 
 /* Backdrops darken gradually. */
-#Search::backdrop,
+#Search-Dialog::backdrop,
 .site::backdrop {
   transition: background-color 0.2s;
 }
 
 @starting-style {
-  #Search[open]::backdrop,
+  #Search-Dialog[open]::backdrop,
   .site:popover-open::backdrop {
     background-color: transparent;
   }

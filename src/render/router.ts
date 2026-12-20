@@ -102,6 +102,7 @@ export class Router {
   private readonly legacyAnchors = new Map<Declaration, string>();
   /** Members' anchors on the index of their categories' pages. */
   private readonly indexAnchors = new Map<Declaration, string>();
+  private readonly legacyIndexAnchors = new Map<Declaration, string>();
   private readonly categoryPagesFrom: number;
   /** Anchors used on each page. */
   private readonly sluggers = new Map<string, GithubSlugger>();
@@ -172,6 +173,10 @@ export class Router {
           this.categories.has(root) &&
           page.kind !== "category"
         ) {
+          const previous = this.indexAnchors.get(member);
+          if (previous !== undefined && previous !== id) {
+            this.legacyIndexAnchors.set(member, previous);
+          }
           this.indexAnchors.set(member, id);
         }
       }
@@ -332,6 +337,15 @@ export class Router {
    */
   indexAnchor(member: Declaration): string | undefined {
     return this.indexAnchors.get(member);
+  }
+
+  /**
+   * @param member A member documented on the page of its category.
+   * @returns The anchor typeref originally gave it in the index of the
+   *   categories' pages, if TypeDoc's differs.
+   */
+  legacyIndexAnchor(member: Declaration): string | undefined {
+    return this.legacyIndexAnchors.get(member);
   }
 
   /**
