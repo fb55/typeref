@@ -60,6 +60,26 @@ export function compareDeclarations(
   );
 }
 
+/** Kinds of merged declarations, in the order typeref chose one by before. */
+const mergedKinds: Kind[] = [
+  "Class",
+  "Interface",
+  "Enum",
+  "Function",
+  "Variable",
+  "TypeAlias",
+  "Namespace",
+];
+
+/**
+ * @param kind A declaration's kind.
+ * @returns Its rank among merged declarations; other kinds rank last.
+ */
+export function mergedRank(kind: Kind): number {
+  const index = mergedKinds.indexOf(kind);
+  return index === -1 ? mergedKinds.length : index;
+}
+
 /** Where a link goes. */
 export type Target =
   /** A declaration of the documented project, by its {@link Declaration.id}. */

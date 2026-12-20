@@ -395,6 +395,31 @@ export class Program {
   }
 
   /**
+   * @param file The file.
+   * @param name An exported name.
+   * @param containers The namespaces to look in the innermost of, outermost
+   *   first; none for the file.
+   * @returns Whether the name is exported as a type only: `export type { A }`
+   *   or `export { type A }`.
+   */
+  isTypeOnlyExport(
+    file: SourceFile,
+    name: string,
+    containers: Node[] = [],
+  ): boolean {
+    const statement = this.exportStatement(file, name, containers);
+    return (
+      statement?.type === "ExportNamedDeclaration" &&
+      (statement.exportKind === "type" ||
+        statement.specifiers.some(
+          (specifier) =>
+            nameOf(specifier.exported) === name &&
+            specifier.exportKind === "type",
+        ))
+    );
+  }
+
+  /**
    * Finds what a file or namespace exports under a name.
    *
    * @param file The file.

@@ -11,6 +11,7 @@ import GithubSlugger, { slug as toSlug } from "github-slugger";
 
 import {
   compareDeclarations,
+  mergedRank,
   type Declaration,
   type Kind,
   type Project,
@@ -82,26 +83,6 @@ export function topLevel(project: Project): Declaration[] {
   return project.modules.length === 1
     ? (project.modules[0].children ?? [])
     : project.modules;
-}
-
-/** Kinds of merged declarations, in the order typeref chose one by before. */
-const mergedKinds: Kind[] = [
-  "Class",
-  "Interface",
-  "Enum",
-  "Function",
-  "Variable",
-  "TypeAlias",
-  "Namespace",
-];
-
-/**
- * @param kind A declaration's kind.
- * @returns Its rank among merged declarations; other kinds rank last.
- */
-function mergedRank(kind: Kind): number {
-  const index = mergedKinds.indexOf(kind);
-  return index === -1 ? mergedKinds.length : index;
 }
 
 /**

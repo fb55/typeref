@@ -1,3 +1,4 @@
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, inject, it } from "vitest";
@@ -328,6 +329,98 @@ describe("renderHtml", () => {
         ["C.Tool", "classes/C.html#tool"],
       ]),
     });
+  });
+
+  it("splits only what it documents, as each use needs", async () => {
+    const directory = join(inject("fixtures"), "split-declarations");
+    const write = (path: string, text: string): string => {
+      const file = join(directory, path);
+      mkdirSync(join(file, ".."), { recursive: true });
+      writeFileSync(file, text);
+      return file;
+    };
+    try {
+      write(
+        "node_modules/dep/package.json",
+        '{ "name": "dep", "types": "index.d.ts" }',
+      );
+      write(
+        "node_modules/dep/index.d.ts",
+        "export interface D {}\nexport declare const D: {};",
+      );
+      write(
+        "impl.ts",
+        "export interface I { v: string }\nexport declare const I: { new (): I };",
+      );
+      const index = write(
+        "index.ts",
+        `export type { I } from "./impl";
+export { D } from "dep";
+export function over(value: string): void;
+export function over(value: number): void;
+export function over(value: unknown): void {}
+interface Base { inherited: string }
+interface BaseConstructor { new (): Base }
+declare const Base: BaseConstructor;
+export declare class Derived extends Base {}
+declare function factory(): void;
+declare namespace factory { const version: string }
+export declare function make(): typeof factory;
+export declare function merged(): void;
+export declare namespace merged { const x: number }`,
+      );
+      const other = write(
+        "other.ts",
+        "/** See {@link merged.x}. */\nexport type Linked = number;",
+      );
+      const project = convert({
+        name: "p",
+        entryPoints: [
+          { name: "index", file: index },
+          { name: "other", file: other },
+        ],
+        roots: [directory],
+        shouldDocumentUnexported: true,
+      });
+      const files = await renderHtml(project);
+      const children = project.modules[0].children ?? [];
+      const named = (name: string) =>
+        children.filter((child) => child.name === name);
+      const paths = [...files.keys()];
+      // `export type` exports only the interface.
+      expect
+        .soft(named("I").map((child) => child.kind))
+        .toStrictEqual(["Interface"]);
+      expect
+        .soft(
+          paths.filter(
+            (path) => path.includes("variables/") && path.endsWith(".I.html"),
+          ),
+        )
+        .toStrictEqual([]);
+      // Dependencies' declarations are not split.
+      expect.soft(named("D")).toHaveLength(1);
+      // Implementations of overloads are not documented.
+      expect.soft(named("over")[0]?.signatures).toHaveLength(2);
+      // Classes extending a variable get its interface's members.
+      expect
+        .soft(named("Derived")[0]?.children?.map((child) => child.name))
+        .toContain("inherited");
+      // Declarations documented as they are used get both sides' pages.
+      expect
+        .soft(paths.filter((path) => /factory/u.test(path)).toSorted())
+        .toStrictEqual([
+          "functions/index.factory.html",
+          "modules/index.factory.html",
+          "variables/index.factory.version.html",
+        ]);
+      // Links from other modules find the side with the member.
+      expect
+        .soft(files.get("types/other.Linked.html"))
+        .toContain('href="../variables/index.merged.x.html"');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it("indexes names that entry points share as the first does", async () => {

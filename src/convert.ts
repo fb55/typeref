@@ -27,6 +27,7 @@ import { parseComment } from "./comment.ts";
 import { globalUrl } from "./globals.ts";
 import {
   compareDeclarations,
+  mergedRank,
   type Comment,
   type Declaration,
   type Kind,
@@ -260,6 +261,15 @@ function splitSymbol(symbol: Declared): Declared[] {
 }
 
 /**
+ * @param part A group of {@link splitSymbol}.
+ * @returns Whether it is a value, not an interface or a type alias.
+ */
+function isValueSide(part: Declared): boolean {
+  const kind = kindOf(part.nodes);
+  return kind !== "Interface" && kind !== "TypeAlias";
+}
+
+/**
  * @param symbol A referenced symbol.
  * @param isValue Whether the reference is to the value, as in `typeof X`.
  * @returns The group that the reference points to.
@@ -267,10 +277,7 @@ function splitSymbol(symbol: Declared): Declared[] {
 function symbolInSpace(symbol: Symbol, isValue: boolean): Symbol {
   if (symbol.kind !== "declaration" || symbol.nodes.length < 2) return symbol;
   return (
-    splitSymbol(symbol).find(({ nodes }) => {
-      const kind = kindOf(nodes);
-      return (kind !== "Interface" && kind !== "TypeAlias") === isValue;
-    }) ?? symbol
+    splitSymbol(symbol).find((part) => isValueSide(part) === isValue) ?? symbol
   );
 }
 
@@ -553,6 +560,8 @@ class Converter {
     module: Module;
     /** Whether to document the symbol if it is used but not exported. */
     shouldDocument: boolean;
+    /** Of a type and a value sharing the name, whether the value is meant. */
+    isValue?: boolean;
   }[] = [];
   /**
    * Comments to parse once every declaration is converted, by what they
@@ -626,9 +635,10 @@ class Converter {
         symbol,
         module,
         shouldDocument,
+        isValue,
       } of this.pending.splice(0)) {
         this.module = module;
-        const target = this.targetOf(symbol, shouldDocument);
+        const target = this.targetOf(symbol, shouldDocument, isValue);
         if (target) holder.target = target;
       }
     }
@@ -825,12 +835,24 @@ class Converter {
       });
     }
     // A declaration exported under several names is documented under its own.
+    // Of dependencies, what they document; of `export type`, the types.
     const declared = symbols
-      .flatMap<(typeof symbols)[number]>(([name, symbol]) =>
-        symbol?.kind === "declaration"
-          ? splitSymbol(symbol).map((part) => [name, part] as const)
-          : [[name, symbol] as const],
-      )
+      .flatMap<(typeof symbols)[number]>(([name, symbol]) => {
+        if (
+          symbol?.kind !== "declaration" ||
+          !this.isDocumented(symbol.file.path)
+        ) {
+          return [[name, symbol] as const];
+        }
+        const parts = splitSymbol(symbol);
+        const types = parts.filter((part) => !isValueSide(part));
+        return (
+          this.program.isTypeOnlyExport(file, name, containers) &&
+          types.length > 0
+            ? types
+            : parts
+        ).map((part) => [name, part] as const);
+      })
       .toSorted(
         ([nameA, symbolA], [nameB, symbolB]) =>
           Number(symbolB?.name === nameB) - Number(symbolA?.name === nameA),
@@ -918,11 +940,14 @@ class Converter {
    * @param symbol The symbol.
    * @param shouldDocument Whether to document a top-level declaration of the
    *   project that is not exported (in the current module).
+   * @param isValue Of a type and a value sharing the name, whether the value
+   *   is meant; by default, the one declared first.
    * @returns The target, or `undefined` if there is nothing to link to.
    */
   private targetOf(
     symbol: Symbol,
     shouldDocument: boolean,
+    isValue?: boolean,
   ): Target | undefined {
     if (symbol.kind === "global") {
       const url = globalUrl(symbol.name);
@@ -954,7 +979,13 @@ class Converter {
       const namespace = this.namespaces.get(symbol.file);
       return namespace && { kind: "declaration", id: namespace.id };
     }
-    const existing = this.declarations.get(symbol.nodes[0]);
+    const [meant] = (
+      isValue === undefined
+        ? symbol
+        : (splitSymbol(symbol).find((part) => isValueSide(part) === isValue) ??
+          symbol)
+    ).nodes as [Node];
+    const existing = this.declarations.get(meant);
     if (existing) return { kind: "declaration", id: existing.id };
     if (!this.isDocumented(symbol.file.path)) {
       return this.externalTarget(symbol);
@@ -964,10 +995,14 @@ class Converter {
     const isTopLevel =
       declaredNames(node).length > 0 || node.type === "VariableDeclarator";
     if (!shouldDocument || !isTopLevel) return undefined;
-    const declaration = this.convertSymbol(symbol, symbol.name);
-    if (!declaration) return undefined;
-    this.adopt(this.module, declaration);
-    return { kind: "declaration", id: declaration.id };
+    // A type and a value sharing the name are documented together.
+    for (const part of splitSymbol(symbol)) {
+      if (this.declarations.has(part.nodes[0])) continue;
+      const declaration = this.convertSymbol(part, part.name);
+      if (declaration) this.adopt(this.module, declaration);
+    }
+    const declaration = this.declarations.get(meant);
+    return declaration && { kind: "declaration", id: declaration.id };
   }
 
   /**
@@ -1057,7 +1092,8 @@ class Converter {
       case "TSDeclareFunction":
       case "FunctionDeclaration": {
         declaration.signatures = nodes
-          .filter((node) => kindOf([node]) === "Function")
+          // Not the implementation of overloads in `.ts` files.
+          .filter((node) => node.type === main.type)
           // Signatures are named as exported: `export { impl as name }`.
           .map((node) =>
             this.signature(
@@ -1361,14 +1397,11 @@ class Converter {
       case "Identifier":
       case "MemberExpression":
       case "TSQualifiedName": {
+        // Of a type and a value, the members of both, as an interface
+        // gives those of the instances a variable constructs.
         const symbol = this.resolveName(file, node, isValue);
         return symbol
-          ? this.symbolMembers(
-              symbolInSpace(symbol, isValue),
-              seen,
-              file,
-              typeArguments,
-            )
+          ? this.symbolMembers(symbol, seen, file, typeArguments)
           : [];
       }
       default: {
@@ -1964,9 +1997,10 @@ class Converter {
     } else {
       this.pending.push({
         holder,
-        symbol: symbolInSpace(symbol, isValue),
+        symbol,
         module: this.module,
         shouldDocument: this.options.shouldDocumentUnexported === true,
+        isValue,
       });
     }
   }
@@ -2547,21 +2581,28 @@ class Converter {
     candidates: Declaration[],
     member: string | undefined,
   ): Declaration | undefined {
+    const resolve = (candidate: Declaration): Declaration | undefined =>
+      candidate.kind === "Reference" && candidate.target !== undefined
+        ? this.byId.get(candidate.target)
+        : candidate;
+    // In the order typeref chose one by when it documented them as one.
+    const ranked = candidates.toSorted(
+      (left, right) =>
+        mergedRank(resolve(left)?.kind ?? left.kind) -
+        mergedRank(resolve(right)?.kind ?? right.kind),
+    );
     const parent =
       member === undefined
         ? undefined
-        : candidates.find((candidate) => {
-            const scope =
-              candidate.kind === "Reference" && candidate.target !== undefined
-                ? this.byId.get(candidate.target)
-                : candidate;
+        : ranked.find((candidate) => {
+            const scope = resolve(candidate);
             return (
               scope?.children ??
               (scope && objectMembers(scope)) ??
               []
             ).some((child) => child.name === member);
           });
-    return parent ?? candidates[0];
+    return parent ?? ranked[0];
   }
 
   /**
@@ -2676,7 +2717,16 @@ class Converter {
         if (target) return target;
       }
       // Names not declared where the comment is are looked up anywhere.
-      if (symbol.kind === "global") found ??= this.byName.get(first);
+      // Of a type and a value sharing the name, the one with the member.
+      if (symbol.kind === "global" && !found) {
+        const global = this.byName.get(first);
+        const siblings =
+          global &&
+          this.parents
+            .get(global)
+            ?.children?.filter((child) => child.name === first);
+        found = this.withMember(siblings ?? (global ? [global] : []), rest[0]);
+      }
     }
     const skipped = rest.length - names.length;
     for (const [index, name] of names.entries()) {
