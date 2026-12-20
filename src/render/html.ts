@@ -312,7 +312,7 @@ class HtmlWriter {
         html: (state, node) => {
           // Tags, with their quoted attributes, and comments.
           for (const { groups } of node.value.matchAll(
-            /<(?<tag>\w+)(?<attributes>(?:\s+[^\s=>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>|<!--.*?-->/gsu,
+            /<(?<tag>\w+)(?<attributes>(?:\s+[^\s"'/<=>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<=>`]+))?)*)\s*\/?>|<!--.*?-->/gsu,
           )) {
             if (
               this.inReadme &&
