@@ -62,7 +62,7 @@ interface Scope {
   reexports: Map<string, Binding>;
   /** `export * from`. */
   stars: string[];
-  /** `export { … }` and `export * as` statements, by the names they export. */
+  /** Explicit export statements, by the names they export. */
   statements: Map<string, Node>;
 }
 
@@ -337,6 +337,10 @@ export class Program {
           }
           break;
         }
+        case "TSExportAssignment": {
+          scope.statements.set("export=", statement);
+          break;
+        }
         default:
       }
     }
@@ -364,11 +368,12 @@ export class Program {
     }
     const scope = this.scopeOf(file, containers.at(-1));
     const names = new Set([...scope.exports.keys(), ...scope.reexports.keys()]);
+    if (scope.statements.has("export=")) names.add("export=");
     for (const source of scope.stars) {
       const target = this.importedFile(file, source);
       if (!target) continue;
       for (const name of this.collectExportNames(target, [], seen)) {
-        if (name !== "default") names.add(name);
+        if (name !== "default" && name !== "export=") names.add(name);
       }
     }
     return [...names];
@@ -379,8 +384,7 @@ export class Program {
    * @param name An exported name.
    * @param containers The namespaces to look in the innermost of, outermost
    *   first; none for the file.
-   * @returns The `export { … }` or `export * as` statement exporting the
-   *   name, if one does.
+   * @returns The explicit export statement for the name, if there is one.
    */
   exportStatement(
     file: SourceFile,
@@ -422,11 +426,44 @@ export class Program {
     if (local !== undefined) return this.getLocal(file, local, containers);
     const reexport = scope.reexports.get(name);
     if (reexport) return this.follow(file, reexport, name);
+    const assignment = scope.statements.get("export=");
+    if (assignment?.type === "TSExportAssignment") {
+      const symbol = this.assignedSymbol(
+        file,
+        assignment.expression,
+        containers,
+      );
+      if (symbol) {
+        return name === "export=" || name === "default"
+          ? symbol
+          : this.getMember(symbol, name);
+      }
+    }
     if (name === "default") return undefined;
     for (const source of scope.stars) {
       const target = this.importedFile(file, source);
       const symbol = target && this.findExport(target, name, [], seen);
       if (symbol) return symbol;
+    }
+    return undefined;
+  }
+
+  private assignedSymbol(
+    file: SourceFile,
+    expression: Node,
+    containers: Node[],
+  ): Symbol | undefined {
+    if (expression.type === "Identifier") {
+      const symbol = this.getLocal(file, expression.name, containers, true);
+      return symbol.kind === "global" ? undefined : symbol;
+    }
+    if (
+      expression.type === "MemberExpression" &&
+      !expression.computed &&
+      expression.property.type === "Identifier"
+    ) {
+      const object = this.assignedSymbol(file, expression.object, containers);
+      return object && this.getMember(object, expression.property.name);
     }
     return undefined;
   }

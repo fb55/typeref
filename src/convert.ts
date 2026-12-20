@@ -747,13 +747,18 @@ class Converter {
     parent: Declaration,
     file: SourceFile,
     containers: Node[],
+    names = this.program.exportNames(file, containers),
   ): void {
-    const symbols = this.program
-      .exportNames(file, containers)
-      .map(
-        (name) =>
-          [name, this.program.getExport(file, name, containers)] as const,
-      );
+    const symbols = names.map(
+      (name) => [name, this.program.getExport(file, name, containers)] as const,
+    );
+    const assignment = symbols.find(([name]) => name === "export=")?.[1];
+    if (
+      assignment?.kind === "declaration" &&
+      this.isDocumented(assignment.file.path)
+    ) {
+      this.addExportAssignmentTypes(parent, assignment);
+    }
     // Declarations are documented where they are exported most directly.
     for (const [name, symbol] of symbols) {
       if (symbol?.kind !== "module") continue;
@@ -829,6 +834,36 @@ class Converter {
         this.comment({ kind: "declaration", declaration }, file, statement);
       }
       this.adopt(parent, declaration);
+    }
+  }
+
+  /**
+   * TypeDoc gives type-only members of an export assignment top-level pages.
+   *
+   * @param parent The module declaring the export assignment.
+   * @param symbol The assigned declaration.
+   */
+  private addExportAssignmentTypes(
+    parent: Declaration,
+    symbol: Declared,
+  ): void {
+    for (const node of symbol.nodes) {
+      if (node.type !== "TSModuleDeclaration") continue;
+      const containers = [...symbol.containers, node];
+      const types = this.program
+        .exportNames(symbol.file, containers)
+        .filter((name) => {
+          const child = this.program.getExport(symbol.file, name, containers);
+          return (
+            child?.kind === "declaration" &&
+            child.nodes.every(
+              (part) =>
+                part.type === "TSInterfaceDeclaration" ||
+                part.type === "TSTypeAliasDeclaration",
+            )
+          );
+        });
+      this.addExports(parent, symbol.file, containers, types);
     }
   }
 

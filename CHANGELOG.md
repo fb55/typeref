@@ -8,6 +8,7 @@
 - Links to Node.js's classes land on their sections (`stream.html#class-streamtransform`),
   and classes extending them, also through other classes, say that Node.js
   documents the members they inherit.
+- Document CommonJS declarations exposed through `export =`.
 
 ## 0.3.2
 
