@@ -35,15 +35,18 @@ function afterComment(
   line: number,
   column: number,
 ): number | undefined {
-  const lines = text.split("\n");
-  const rest = [lines[line]?.slice(column), ...lines.slice(line + 1)].join(
-    "\n",
-  );
-  const skipped = /^\/\*[\s\S]*?\*\/(?:\s|\/\/.*|\/\*[\s\S]*?\*\/)*/u.exec(
-    rest,
-  )?.[0];
-  if (skipped === undefined || skipped.length === rest.length) return undefined;
-  return line + skipped.split("\n").length - 1;
+  // Source maps count lines as JavaScript does.
+  const lineBreak = /\r\n?|[\n\u2028\u2029]/gu;
+  for (let index = 0; index < line; index++) {
+    if (lineBreak.exec(text) === null) return undefined;
+  }
+  const comment = /\/\*[\s\S]*?\*\/(?:\s|\/\/.*|\/\*[\s\S]*?\*\/)*/uy;
+  comment.lastIndex = lineBreak.lastIndex + column;
+  const skipped = comment.exec(text)?.[0];
+  if (skipped === undefined || comment.lastIndex === text.length) {
+    return undefined;
+  }
+  return line + (skipped.match(lineBreak)?.length ?? 0);
 }
 
 /** Finds sources through declaration maps, and links to them. */
