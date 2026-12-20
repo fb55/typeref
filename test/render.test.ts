@@ -9,7 +9,7 @@ import { loadProject } from "../src/project.ts";
 import { renderHtml } from "../src/render/html.ts";
 import { renderMarkdown } from "../src/render/markdown.ts";
 import { inlineMarkdown, markdownTree } from "../src/render/shared.ts";
-import { fixture } from "./helpers.ts";
+import { fixture, query } from "./helpers.ts";
 
 const fixtures = join(import.meta.dirname, "fixtures");
 
@@ -505,6 +505,24 @@ export declare namespace merged { const x: number }`,
     );
   });
 
+  it("adds the project title only when the README has no visible h1", async () => {
+    for (const [readme, generated] of [
+      ["# Title", false],
+      ["<h1>Title</h1>", false],
+      ["<!-- <h1>Title</h1> -->", true],
+      ['<img alt="An <h1> tag" src="a.png">', true],
+      ["<h1 hidden>Title</h1>", true],
+      ['<h1 title="a hidden label">Title</h1>', false],
+      ["<h1 title=x HIDDEN>Title</h1>", true],
+      ["<h1 data=x=y>Title</h1>", false],
+    ] as const) {
+      const files = await renderHtml({ name: "project", readme, modules: [] });
+      expect(files.get("index.html")!.includes("<h1>project</h1>")).toBe(
+        generated,
+      );
+    }
+  });
+
   it("links the API reference next to the README, with titles apart", async () => {
     const files = await renderHtml({ name: "p", readme: "# p", modules: [] });
     expect([
@@ -517,6 +535,20 @@ export declare namespace merged { const x: number }`,
       /<title>(?<title>.*?)<\/title>/u.exec(files.get("modules.html")!)
         ?.groups?.["title"],
     ]).toStrictEqual([true, "Overview | p", "API reference | p"]);
+  });
+
+  it("links repeated README headings to their distinct anchors", async () => {
+    const files = await renderHtml({
+      name: "p",
+      readme: "## Usage\n\n## Usage",
+      modules: [],
+    });
+    const home = files.get("index.html")!;
+    const links = /<nav class="toc".*?<\/nav>/u.exec(home)?.[0];
+    expect(links).toContain('<a href="#usage">Usage</a>');
+    expect(links).toContain('<a href="#usage-1">Usage</a>');
+    expect(home).toContain('<h2 id="usage-1">Usage</h2>');
+    expect(files.get("modules.html")).not.toContain('class="toc"');
   });
 
   it("gives the headings of READMEs IDs", async () => {
@@ -992,9 +1024,9 @@ describe("TypeDoc HTML fragments", () => {
       files
         .get("hierarchy.html")!
         .includes('<a href="hierarchy.html" aria-current="page">Hierarchy</a>'),
-      files
-        .get("classes/classes.Base.html")!
-        .includes('<a href="../modules/classes.html" aria-current="true">'),
+      /<a href="\.\.\/modules\/classes\.html"[^>]* aria-current="true"/u.test(
+        files.get("classes/classes.Base.html")!,
+      ),
       search,
     ]).toStrictEqual([
       true,
@@ -1067,6 +1099,32 @@ describe("TypeDoc HTML fragments", () => {
     );
   });
 
+  it("keeps optional and rest parameters on separate method signature lines", async () => {
+    const project = fixture(["classes"]);
+    query(project, "Runner.run").signatures![0].parameters = [
+      { name: "first" },
+      { name: "second", optional: true },
+      { name: "others", rest: true },
+    ];
+    const files = await renderHtml(project);
+    const html = files.get("interfaces/Runner.html")!;
+    const code =
+      /<pre class="signature multiline"><code>(?<lines>.*?)<\/code>/su.exec(
+        html,
+      )!.groups!["lines"];
+    const lines = code
+      .split("<span>")
+      .slice(1)
+      .map((line) => line.split(/<[^>]+>/u).join(""));
+    expect(lines).toStrictEqual([
+      "run(",
+      "first,",
+      "second?,",
+      "...others",
+      "): void",
+    ]);
+  });
+
   it("names the signatures of methods named like constructors after them", async () => {
     const files = await renderHtml({
       name: "p",
@@ -1119,6 +1177,8 @@ describe("TypeDoc HTML fragments", () => {
     expect(readme).toContain(
       '<h2 id="install"><span class="fragment-alias" id="install-1"></span>Install</h2>',
     );
+    expect(readme).toContain('<a href="#install-foo">Install foo</a>');
+    expect(readme).toContain('<a href="#install">Install</a>');
     expect(readme.match(/ id="install"/gu)).toHaveLength(1);
   });
 

@@ -51,7 +51,7 @@ import {
   signaturesOf,
   summaryOf,
 } from "./shared.ts";
-import { tokens, type Token, type TypePrinter } from "./types.ts";
+import { plain, tokens, type Token, type TypePrinter } from "./types.ts";
 
 const languages = [
   "bash",
@@ -71,65 +71,80 @@ const assets = new URL("../../assets/", import.meta.url);
 
 /**
  * @param sources A declaration's sources.
+ * @param inline Show only the link beside a member name.
  * @returns Where the first one is, linked to its repository if possible.
  */
-function definedIn(sources: Source[] | undefined): Result | undefined {
-  if (sources === undefined || sources.length === 0) return undefined;
-  const [source] = sources;
-  const label = `${source.file}:${source.line}`;
-  return h(
-    "p.source",
-    "Defined in ",
-    source.url === undefined ? label : h("a", { href: source.url }, label),
-  );
-}
-
-/**
- * @param declaration A declaration.
- * @returns The header of its page: its kind, name and badges.
- */
-function pageHeading(declaration: Declaration): Result {
-  const badges = [
-    declaration.flags.abstract && "abstract",
-    isDeprecated(declaration) && "deprecated",
-  ].filter((badge) => typeof badge === "string");
-  return h(
-    "header.page-header",
-    h(
-      "p.kind",
-      { "data-kind": kindNames[declaration.kind] },
-      kindNames[declaration.kind],
-      badges.flatMap((badge) => [" ", h("span.badge", badge)]),
-    ),
-    h(
-      "h1",
-      declaration.name,
-      declaration.typeParameters !== undefined &&
-        declaration.typeParameters.length > 0
-        ? h(
-            "span.type-parameters",
-            `<${declaration.typeParameters.map((parameter) => parameter.name).join(", ")}>`,
-          )
-        : undefined,
-    ),
-  );
-}
-
-/**
- * @param sources A member's sources.
- * @returns A link to the first, for the member's heading row.
- */
-function sourceLink(sources: Source[] | undefined): Result | undefined {
-  if (sources === undefined || sources.length === 0) return undefined;
-  const [source] = sources;
-  const label = `${source.file}:${source.line}`;
-  return source.url === undefined
+function definedIn(
+  sources: Source[] | undefined,
+  inline = false,
+): Result | undefined {
+  const source = sources?.[0];
+  if (!source) return undefined;
+  const { file, line, url } = source;
+  const label = `${file}:${line}`;
+  if (!inline) {
+    return h(
+      "p.source",
+      "Defined in ",
+      url === undefined ? label : h("a", { href: url }, label),
+    );
+  }
+  return url === undefined
     ? h("span.source-link", label)
     : h(
         "a.source-link",
-        { href: source.url, "aria-label": `Source: ${label}` },
+        { href: url, "aria-label": `Source: ${label}` },
         label,
       );
+}
+
+function badges(declaration: Declaration, page = false): Child {
+  const names = [
+    "static",
+    "abstract",
+    "protected",
+    "readonly",
+    "optional",
+  ] as const;
+  const flags: string[] = names.filter(
+    (flag) => (!page || flag === "abstract") && declaration.flags[flag],
+  );
+  if (isDeprecated(declaration)) flags.push("deprecated");
+  return flags.flatMap((flag) => [" ", h("span.badge", flag)]);
+}
+
+function pageHeading(
+  declaration: Declaration,
+  section?: Section,
+  href?: string,
+): Result {
+  const { name, typeParameters } = declaration;
+  const kind = kindNames[declaration.kind];
+  const extra = section
+    ? [" ", h("a", { href }, name)]
+    : badges(declaration, true);
+  const names = typeParameters?.map((parameter) => parameter.name).join(", ");
+  const params =
+    !section && names !== undefined && names !== ""
+      ? h("span.type-parameters", `<${names}>`)
+      : undefined;
+  return h(
+    "header.page-header",
+    h("p.kind", { "data-kind": kind }, kind, extra),
+    h("h1", section?.title ?? name, params),
+  );
+}
+
+function valueType(
+  printer: TypePrinter,
+  { type, defaultValue }: Declaration,
+): void {
+  if (type) printer.punctuation(": ").type(type);
+  else if (defaultValue !== undefined) {
+    printer
+      .punctuation(" = ")
+      .tokens.push({ kind: "literal", text: defaultValue });
+  }
 }
 
 /**
@@ -167,7 +182,21 @@ type Element = ReturnType<typeof defaultHandlers.heading>;
  * The layout's IDs. They have capitals and a hyphen, so no slug can take them;
  * the hierarchy page leaves out names that would.
  */
-const layoutIds = new Set(["Main-Content", "Search-Dialog", "Site-Navigation"]);
+const layoutIds = new Set([
+  "Main-Content",
+  "Search-Dialog",
+  "Search-Help",
+  "Site-Navigation",
+]);
+
+/** An HTML attribute: its name, then any value, so values never read as names. */
+const attribute =
+  /(?<name>[^\s"'/<=>]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<=>`][^\s>]*))?/gu;
+/** An HTML start tag, with its attributes, or a comment. */
+const tag = new RegExp(
+  String.raw`<(?<tag>\w+)(?<attributes>(?:\s+${attribute.source})*)\s*\/?>|<!--.*?-->`,
+  "gsu",
+);
 
 /**
  * @param id A second ID for a heading.
@@ -185,6 +214,43 @@ export interface HtmlOptions {
   categoryPages?: number;
 }
 
+interface SearchEntry {
+  name: string;
+  kind: string;
+  url: string;
+  parent?: string;
+}
+
+const meta = (key: string, value: string): Result =>
+  h("meta", { name: key, content: value });
+
+function listOf<Item>(items: Item[], render: (item: Item) => Result): Result {
+  return h(
+    "ul",
+    items.map((item) => render(item)),
+  );
+}
+
+const linkItem = (
+  href: string | undefined,
+  label: Child,
+  current?: string,
+): Result => h("li", h("a", { href, "aria-current": current }, label));
+
+function overloads(member: Declaration): Signature[] {
+  return member.kind === "Accessor"
+    ? [member.getSignature, member.setSignature].filter(
+        (value) => value !== undefined,
+      )
+    : signaturesOf(member);
+}
+
+function isClassOrInterface(
+  item: Declaration | undefined,
+): item is Declaration & { kind: "Class" | "Interface" } {
+  return item?.kind === "Class" || item?.kind === "Interface";
+}
+
 class HtmlWriter {
   private readonly router: Router;
   private readonly project: Project;
@@ -193,6 +259,7 @@ class HtmlWriter {
   private page = "";
   private anchors!: PageAnchors;
   private readonly aliases: (() => void)[] = [];
+  private readonly outline: { element: Element; label: string }[] = [];
   private readonly readmeHeadings: {
     element: Element;
     id: string;
@@ -203,6 +270,9 @@ class HtmlWriter {
     { id: string; description: Child }
   >();
   private inReadme = false;
+  private hasReadmeTitle = false;
+  /** The README page's link to the API, until its title row takes it. */
+  private browseLink: Element | undefined;
   private readonly hasReadme: boolean;
   private hasHierarchy = false;
   /** The members documented on the current page. */
@@ -248,6 +318,21 @@ class HtmlWriter {
             { class: "table", tabIndex: 0, role: "region", ariaLabel: "Table" },
             defaultHandlers.table(state, node),
           ),
+        html: (state, node) => {
+          // Tags, with their quoted attributes, and comments.
+          for (const { groups } of node.value.matchAll(tag)) {
+            if (
+              this.inReadme &&
+              groups?.["tag"]?.toLowerCase() === "h1" &&
+              ![...(groups["attributes"] ?? "").matchAll(attribute)].some(
+                (match) => match.groups?.["name"]?.toLowerCase() === "hidden",
+              )
+            ) {
+              this.hasReadmeTitle = true;
+            }
+          }
+          return defaultHandlers.html(state, node);
+        },
         // Headings get IDs, unique on their page, for the links to them.
         heading: (state, node) => this.markdownHeading(node, state.all(node)),
       } satisfies Partial<typeof defaultHandlers>,
@@ -265,6 +350,9 @@ class HtmlWriter {
       this.anchors = this.router.htmlAnchors.get(page)!;
       this.aliases.length = 0;
       this.readmeHeadings.length = 0;
+      this.outline.length = 0;
+      this.hasReadmeTitle = false;
+      this.browseLink = undefined;
       this.indexSections.clear();
       this.rendered.clear();
       this.sectionAnchors.clear();
@@ -272,6 +360,11 @@ class HtmlWriter {
       let content: Result;
       if (page.kind === "readme") {
         title = "Overview";
+        this.browseLink = h(
+          "a.browse",
+          { href: this.url(this.router.indexUrl) },
+          "Browse API",
+        );
         content = h(
           "article.readme",
           this.readme(this.project.readme ?? "", this.project.readmeUrl),
@@ -342,24 +435,39 @@ class HtmlWriter {
     return url === undefined ? undefined : this.url(url);
   }
 
-  private anchorOf(declaration: Declaration): string | undefined {
-    return this.router.url(declaration)?.split("#")[1];
-  }
-
   private markdownHeading(node: Heading, content: Child): Element {
     const id = this.anchors.slug(headingText(node.children));
-    const github = this.router.anchor(
-      this.page,
-      toString(node, { includeHtml: false, includeImageAlt: false }).trim(),
-    );
+    const label = toString(node, {
+      includeHtml: false,
+      includeImageAlt: false,
+    }).trim();
+    const github = this.router.anchor(this.page, label);
     const heading = h(`h${node.depth}`, { id }, content);
-    if (github === id) return heading;
+    if (this.inReadme && node.depth === 1) this.hasReadmeTitle = true;
+    if (this.inReadme && node.depth === 2 && label) {
+      this.outline.push({ element: heading, label });
+    }
+    if (github === id) return this.titleRow(heading);
     if (this.inReadme) {
       this.readmeHeadings.push({ element: heading, id, github });
     } else {
       this.addAlias(heading, github);
     }
-    return heading;
+    return this.titleRow(heading);
+  }
+
+  /**
+   * @param heading A heading.
+   * @returns The heading; the README's title shares its row with the link to
+   *   the API.
+   */
+  private titleRow(heading: Element): Element {
+    if (!this.inReadme || heading.tagName !== "h1" || !this.browseLink) {
+      return heading;
+    }
+    const row = h("div.overview", heading, this.browseLink);
+    this.browseLink = undefined;
+    return row;
   }
 
   /**
@@ -454,12 +562,38 @@ class HtmlWriter {
     );
   }
 
-  private code(print: (printer: TypePrinter) => void, id?: string): Result {
-    return h("pre.signature", { id }, h("code", this.tokens(tokens(print))));
+  private code(
+    print: (printer: TypePrinter, multiline: boolean) => void,
+    id?: string,
+    parameterCount = 0,
+  ): Result {
+    if (parameterCount < 3) {
+      const list = tokens((printer) => print(printer, false));
+      if (parameterCount === 0 || plain(list).length <= 80) {
+        return h("pre.signature", { id }, h("code", this.tokens(list)));
+      }
+    }
+    const lines: (Result | string)[][] = [[]];
+    for (const part of this.tokens(tokens((printer) => print(printer, true)))) {
+      if (typeof part === "string") {
+        for (const [index, text] of part.split("\n").entries()) {
+          if (index > 0) lines.push([]);
+          lines.at(-1)!.push(text);
+        }
+      } else lines.at(-1)!.push(part);
+    }
+    return h(
+      "pre.signature.multiline",
+      { id },
+      h(
+        "code",
+        lines.map((line) => h("span", line)),
+      ),
+    );
   }
 
   private layout(title: string, content: Result, page: Page): string {
-    const { project } = this;
+    const { name, version } = this.project;
     const current = page.declaration;
     const description = current
       ? toString(markdownTree(summaryOf(current), () => undefined))
@@ -468,282 +602,192 @@ class HtmlWriter {
       : "";
     // Pages at the root have an empty URL to it.
     const base = this.url("") || "./";
-    return toHtml(
+    const brand =
+      version !== undefined && version !== ""
+        ? [name, " ", h("span.version", version)]
+        : [name];
+    const home = this.url(this.router.pages[0].url);
+    const drawer = { type: "button", popovertarget: "Site-Navigation" };
+    const search = h(
+      "button.search-button",
       {
-        type: "root",
-        children: [
-          { type: "doctype" },
-          h(
-            "html",
-            { lang: "en" },
-            h(
-              "head",
-              {},
-              // HTML spells the encoding `utf-8`; the rule is for Node's names.
-              // oxlint-disable-next-line unicorn/text-encoding-identifier-case
-              h("meta", { charSet: "utf-8" }),
-              h("meta", {
-                name: "viewport",
-                content: "width=device-width, initial-scale=1",
-              }),
-              h("meta", { name: "color-scheme", content: "light dark" }),
-              h(
-                "title",
-                title === project.name ? title : `${title} | ${project.name}`,
-              ),
-              description
-                ? h("meta", { name: "description", content: description })
-                : undefined,
-              h("link", { rel: "stylesheet", href: `${base}assets/style.css` }),
-              h("script", { type: "module", src: `${base}assets/main.js` }),
-            ),
-            h(
-              "body",
-              { "data-base": base },
-              h("a.skip", { href: "#Main-Content" }, "Skip to content"),
-              h(
-                "header.top",
-                // Narrow screens show the site's navigation on demand.
-                h(
-                  "button.menu-button",
-                  { type: "button", popovertarget: "Site-Navigation" },
-                  "Menu",
-                ),
-                h(
-                  "a.project",
-                  { href: this.url(this.router.pages[0].url) },
-                  project.name,
-                  project.version !== undefined && project.version !== ""
-                    ? [" ", h("span.version", project.version)]
-                    : undefined,
-                ),
-                h(
-                  "button",
-                  {
-                    type: "button",
-                    class: "search-button",
-                    command: "show-modal",
-                    commandfor: "Search-Dialog",
-                    "aria-keyshortcuts": "Control+K Meta+K",
-                  },
-                  "Search ",
-                  h("kbd", "Ctrl K"),
-                ),
-              ),
-              h(
-                "div.layout",
-                h(
-                  "nav#Site-Navigation.site",
-                  { "aria-label": "API", popover: "auto" },
-                  h(
-                    "div.site-bar",
-                    h(
-                      "span.site-title",
-                      project.name,
-                      project.version !== undefined && project.version !== ""
-                        ? [" ", h("span.version", project.version)]
-                        : undefined,
-                    ),
-                    h(
-                      "button.close-button",
-                      {
-                        type: "button",
-                        popovertarget: "Site-Navigation",
-                        popovertargetaction: "hide",
-                      },
-                      "Close",
-                    ),
-                  ),
-                  this.navigation(page),
-                ),
-                // Before the first frame, which page transitions show.
-                h("script", restoreNavigation),
-                this.toc(page),
-                h("main#Main-Content", { tabindex: "-1" }, content),
-              ),
-              h(
-                "dialog#Search-Dialog",
-                { closedby: "any", "aria-label": "Search" },
-                h(
-                  "div.search-bar",
-                  h("input", {
-                    type: "search",
-                    placeholder: "Search the API",
-                    "aria-label": "Search the API",
-                    autocomplete: "off",
-                    autofocus: true,
-                  }),
-                  h(
-                    "form",
-                    { method: "dialog" },
-                    h("button", { type: "submit" }, "Close"),
-                  ),
-                ),
-                h("ul.results", { "aria-live": "polite" }),
-              ),
-            ),
-          ),
-        ],
+        type: "button",
+        command: "show-modal",
+        commandfor: "Search-Dialog",
+        "aria-keyshortcuts": "Control+K Meta+K",
       },
+      "Search ",
+      h("kbd", "Ctrl K"),
+    );
+    const header = h(
+      "header.top",
+      h("button.menu-button", drawer, "Menu"),
+      h("a.project", { href: home }, brand),
+      search,
+    );
+    const close = h(
+      "button.close-button",
+      { ...drawer, popovertargetaction: "hide" },
+      "Close",
+    );
+    const nav = h(
+      "nav#Site-Navigation.site",
+      { "aria-label": "API", popover: "auto" },
+      h("div.site-bar", h("span.site-title", brand), close),
+      this.navigation(page),
+    );
+    const overview =
+      this.browseLink &&
+      h(
+        "div.overview",
+        this.hasReadmeTitle ? undefined : h("h1", name),
+        this.browseLink,
+      );
+    const main = h("main#Main-Content", { tabindex: "-1" }, overview, content);
+    // Restore the sidebar before the first frame.
+    const layout = h(
+      "div.layout",
+      nav,
+      h("script", restoreNavigation),
+      this.toc(page),
+      main,
+    );
+    const input = h("input", {
+      type: "search",
+      placeholder: "Search the API",
+      "aria-label": "Search the API",
+      "aria-describedby": "Search-Help",
+      autocomplete: "off",
+      autofocus: true,
+    });
+    const form = h("form", { method: "dialog" }, h("button", "Close"));
+    const dialog = h(
+      "dialog#Search-Dialog",
+      { closedby: "any", "aria-label": "Search" },
+      h("div.search-bar", input, form),
+      h("span.search-status", { role: "status" }),
+      h("ul.results"),
+      h(
+        "p.search-help#Search-Help",
+        "Search by name or Parent.member. Use ↑ ↓ to select and Enter to open.",
+      ),
+    );
+    const skip = h("a.skip", { href: "#Main-Content" }, "Skip to content");
+    const body = h("body", { "data-base": base }, skip, header, layout, dialog);
+    const head = h(
+      "head",
+      {},
+      // HTML spells the encoding `utf-8`; the rule is for Node's names.
+      // oxlint-disable-next-line unicorn/text-encoding-identifier-case
+      h("meta", { charSet: "utf-8" }),
+      meta("viewport", "width=device-width, initial-scale=1"),
+      meta("color-scheme", "light dark"),
+      h("title", title === name ? title : `${title} | ${name}`),
+      description ? meta("description", description) : undefined,
+      h("link", { rel: "stylesheet", href: `${base}assets/style.css` }),
+      h("script", { type: "module", src: `${base}assets/main.js` }),
+    );
+    const html = h("html", { lang: "en" }, head, body);
+    return toHtml(
+      { type: "root", children: [{ type: "doctype" }, html] },
       { allowDangerousHtml: true },
     );
   }
 
-  /**
-   * @param url A page of the site.
-   * @param title Its title.
-   * @param page The current page.
-   * @returns An item of the navigation linking to it.
-   */
-  private siteLink(url: string, title: string, page: Page): Result {
-    return h(
-      "li",
-      h(
-        "a",
-        {
-          href: this.url(url),
-          "aria-current": url === page.url ? "page" : undefined,
-        },
-        title,
-      ),
-    );
-  }
-
   private navigation(page: Page): Result {
+    const { router, hasReadme, hasHierarchy } = this;
+    const item = (url: string, title: string): Result =>
+      linkItem(this.url(url), title, url === page.url ? "page" : undefined);
+    const current = page.declaration;
+    const entry = (member: Declaration): Result => {
+      const href = this.memberUrl(member);
+      const active =
+        member === current
+          ? page.kind === "category"
+            ? "true"
+            : "page"
+          : current && router.isWithin(current, member)
+            ? "true"
+            : undefined;
+      const categories = router.categoryPages(member);
+      const kind = kindNames[member.kind];
+      const props = {
+        href,
+        "data-k": kind[0],
+        "aria-current": active,
+        class: isDeprecated(member) ? "deprecated" : undefined,
+      };
+      const children = categories?.map(({ url, section }) =>
+        item(url, section!.title),
+      );
+      return h(
+        "li",
+        href === undefined ? member.name : h("a", props, member.name),
+        children && h("ul", children),
+      );
+    };
+    const pages: Result[] = [];
+    if (hasReadme) {
+      pages.push(
+        item(router.pages[0].url, "Overview"),
+        item(router.indexUrl, "API reference"),
+      );
+    }
+    if (hasHierarchy) pages.push(item("hierarchy.html", "Hierarchy"));
     return h(
       null,
-      this.hasReadme || this.hasHierarchy
-        ? h("ul", [
-            this.hasReadme
-              ? [
-                  this.siteLink(this.router.pages[0].url, "Overview", page),
-                  this.siteLink(this.router.indexUrl, "API reference", page),
-                ]
-              : [],
-            this.hasHierarchy
-              ? this.siteLink("hierarchy.html", "Hierarchy", page)
-              : [],
-          ])
-        : undefined,
-      sections(topLevel(this.project)).flatMap((section) => [
-        h("h2", section.title),
-        h(
-          "ul",
-          section.members.map((declaration) => {
-            const url = this.memberUrl(declaration);
-            const categories = this.router.categoryPages(declaration);
-            return h(
-              "li",
-              url === undefined
-                ? declaration.name
-                : h(
-                    "a",
-                    {
-                      href: url,
-                      // On the pages of its categories and members, it is
-                      // the parent.
-                      "aria-current":
-                        declaration === page.declaration
-                          ? page.kind === "category"
-                            ? "true"
-                            : "page"
-                          : page.declaration &&
-                              this.router.isWithin(
-                                page.declaration,
-                                declaration,
-                              )
-                            ? "true"
-                            : undefined,
-                      class: isDeprecated(declaration)
-                        ? "deprecated"
-                        : undefined,
-                    },
-                    breakable(declaration.name),
-                  ),
-              categories &&
-                h(
-                  "ul",
-                  categories.map((category) =>
-                    h(
-                      "li",
-                      h(
-                        "a",
-                        {
-                          href: this.url(category.url),
-                          "aria-current":
-                            category === page ? "page" : undefined,
-                        },
-                        category.section!.title,
-                      ),
-                    ),
-                  ),
-                ),
-            );
-          }),
-        ),
+      pages.length > 0 ? h("ul", pages) : undefined,
+      sections(topLevel(this.project)).flatMap(({ title, members }) => [
+        h("h2", title),
+        listOf(members, entry),
       ]),
     );
   }
 
   private toc(page: Page): Result | undefined {
-    const current = page.declaration;
+    if (page.kind !== "hierarchy" && this.outline.length > 1) {
+      const links = this.outline.flatMap(({ element, label }) => {
+        const { id } = element.properties;
+        return typeof id === "string" ? [linkItem(`#${id}`, label)] : [];
+      });
+      if (links.length > 1) return HtmlWriter.contents([h("ul", links)]);
+    }
+    const { declaration: current, section } = page;
     if (
-      !current ||
+      !current?.children ||
+      current.children.length === 0 ||
       current.kind === "Module" ||
-      current.kind === "Namespace" ||
-      (current.children ?? []).length === 0
+      current.kind === "Namespace"
     ) {
       return undefined;
     }
-    const categories = page.section
-      ? undefined
-      : this.router.categoryPages(current);
-    let content: Result[];
+    const categories = section ? undefined : this.router.categoryPages(current);
     if (categories) {
-      // The page indexes its categories, which have pages of their own.
-      content = [
-        h(
-          "ul",
-          categories.map(({ section }) =>
-            h(
-              "li",
-              h(
-                "a",
-                { href: `#${this.sectionAnchor(section!.title)}` },
-                section!.title,
-              ),
-            ),
-          ),
-        ),
-      ];
-    } else {
-      const list = page.section
-        ? [
-            {
-              ...page.section,
-              // Members of several categories are on their first one's page.
-              members: page.section.members.filter(
-                (member) => this.router.url(member)?.split("#")[0] === page.url,
-              ),
-            },
-          ]
-        : sections(current.children ?? []);
-      if (list.every((section) => section.members.length === 0)) {
-        return undefined;
-      }
-      content = list.flatMap((section) => [
-        h("h3", section.title),
-        h(
-          "ul",
-          section.members.map((member) => {
-            const url = this.memberUrl(member);
-            return url === undefined
-              ? undefined
-              : h("li", h("a", { href: url }, breakable(member.name)));
-          }),
-        ),
-      ]);
+      const links = categories.map(({ section: category }) => {
+        const { title } = category!;
+        return linkItem(`#${this.sectionAnchor(title)}`, title);
+      });
+      return HtmlWriter.contents([h("ul", links)]);
     }
+    const list = section
+      ? [section]
+      : htmlSections(current.children, current.comment);
+    const content = list.flatMap(({ title, members }) => {
+      const links = members.flatMap((member) => {
+        if (section && this.router.url(member)?.split("#")[0] !== page.url) {
+          return [];
+        }
+        const href = this.memberUrl(member);
+        return href === undefined
+          ? []
+          : [linkItem(href, breakable(member.name))];
+      });
+      return links.length > 0 ? [h("h3", title), h("ul", links)] : [];
+    });
+    return content.length > 0 ? HtmlWriter.contents(content) : undefined;
+  }
+
+  private static contents(content: Result[]): Result {
     // Collapsed where the page is too narrow for it to have a column.
     return h(
       "nav.toc",
@@ -769,6 +813,7 @@ class HtmlWriter {
     // With one entry point, the index is the module's page.
     return h(
       null,
+      h("p.path", "API reference"),
       h("h1", project.name),
       project.modules.length === 1
         ? this.comment(project.modules[0], 2)
@@ -785,21 +830,17 @@ class HtmlWriter {
     const bases = new Set<Declaration>();
     const derived = new Map<Declaration, Declaration[]>();
     for (const { declaration, kind } of this.router.pages) {
-      if (
-        kind !== "declaration" ||
-        (declaration?.kind !== "Class" && declaration?.kind !== "Interface")
-      ) {
-        continue;
-      }
-      for (const type of [
+      if (kind !== "declaration" || !isClassOrInterface(declaration)) continue;
+      const parents = [
         ...(declaration.extends ?? []),
         ...(declaration.implements ?? []),
-      ]) {
+      ];
+      for (const type of parents) {
         if (type.type !== "reference" || type.target?.kind !== "declaration") {
           continue;
         }
         const base = this.router.get(type.target.id);
-        if (base?.kind !== "Class" && base?.kind !== "Interface") continue;
+        if (!isClassOrInterface(base)) continue;
         const children = derived.get(base) ?? [];
         if (!children.includes(declaration)) children.push(declaration);
         derived.set(base, children);
@@ -820,22 +861,10 @@ class HtmlWriter {
         "li",
         { id: id === undefined || layoutIds.has(id) ? undefined : id },
         h("a", { href: this.memberUrl(declaration) }, declaration.name),
-        children
-          ? h(
-              "ul",
-              children.map((child) => branch(child)),
-            )
-          : undefined,
+        children ? listOf(children, branch) : undefined,
       );
     };
-    return h(
-      "article",
-      h("h1", "Hierarchy"),
-      h(
-        "ul",
-        roots.map((root) => branch(root)),
-      ),
-    );
+    return h("article", h("h1", "Hierarchy"), listOf(roots, branch));
   }
 
   /**
@@ -846,16 +875,7 @@ class HtmlWriter {
   private categoryPage(declaration: Declaration, section: Section): Result {
     return h(
       "article",
-      h(
-        "header.page-header",
-        h(
-          "p.kind",
-          { "data-kind": kindNames[declaration.kind] },
-          `${kindNames[declaration.kind]} `,
-          h("a", { href: this.memberUrl(declaration) }, declaration.name),
-        ),
-        h("h1", section.title),
-      ),
+      pageHeading(declaration, section, this.memberUrl(declaration)),
       this.text(section.description),
       this.members(section.members, 2),
     );
@@ -867,8 +887,9 @@ class HtmlWriter {
    * @returns An index of the section's members.
    */
   private sectionIndex(section: Section, url?: string): Result {
+    const { title } = section;
     const description =
-      this.indexSections.get(section.title)?.description ??
+      this.indexSections.get(title)?.description ??
       this.text(section.description);
     const entries = section.members.flatMap((member) => {
       const href = this.memberUrl(member);
@@ -904,38 +925,35 @@ class HtmlWriter {
         ),
       ];
     });
-    const heading =
-      url === undefined
-        ? h("h2", { id: this.anchors.slug(section.title) }, section.title)
-        : this.memberSectionHeading(
-            section.title,
-            h("a", { href: this.url(url) }, section.title),
-            true,
-          );
+    const heading = this.sectionHeading(title, url);
+    if (url === undefined) {
+      this.outline.push({ element: heading, label: title });
+    }
     return h("section", heading, description, h("dl.index", entries));
   }
 
-  private memberSectionHeading(
-    title: string,
-    content: Child,
-    split = false,
-  ): Result {
+  private sectionHeading(title: string, url?: string): Element {
     const index = this.indexSections.get(title)?.id;
     const section = this.anchors.slug(title);
-    if (split && index !== undefined) {
-      this.sectionAnchors.set(title, index);
-      return h("h2", { id: index }, fragmentAlias(section), content);
+    const label =
+      url === undefined ? title : h("a", { href: this.url(url) }, title);
+    if (index === undefined) return h("h2", { id: section }, label);
+    if (url === undefined) {
+      return h("h2", { id: section }, fragmentAlias(index), label);
     }
-    return h(
-      "h2",
-      { id: section },
-      index === undefined ? undefined : fragmentAlias(index),
-      content,
-    );
+    this.sectionAnchors.set(title, index);
+    return h("h2", { id: index }, fragmentAlias(section), label);
   }
 
   private declarationPage(declaration: Declaration): Result {
-    const parts: Child[] = [pageHeading(declaration)];
+    const trail = this.router
+      .ancestors(declaration)
+      .map((parent) => linkItem(this.memberUrl(parent), parent.name));
+    const index = linkItem(this.url(this.router.indexUrl), "API reference");
+    const parts: Child[] = [
+      h("nav.path", { "aria-label": "Breadcrumb" }, h("ol", index, trail)),
+      pageHeading(declaration),
+    ];
     switch (declaration.kind) {
       case "Function": {
         parts.push(
@@ -946,41 +964,24 @@ class HtmlWriter {
       }
       case "Variable":
       case "TypeAlias": {
-        const { type } = declaration;
+        const { type, kind, flags, name, typeParameters } = declaration;
         const signature =
           type?.type === "function" ? type.signature : undefined;
+        const id = signature && this.anchors.reflections.get(signature);
+        const keyword =
+          kind === "TypeAlias" ? "type" : flags.const ? "const" : "let";
+        const code = this.code((printer) => {
+          printer.keyword(keyword).punctuation(" ").name(name);
+          if (kind === "TypeAlias") {
+            printer.typeParameters(typeParameters, true).punctuation(" = ");
+            if (type) printer.type(type);
+          } else valueType(printer, declaration);
+        }, id);
         parts.push(
-          this.code(
-            (printer) => {
-              printer
-                .keyword(
-                  declaration.kind === "Variable"
-                    ? declaration.flags.const
-                      ? "const"
-                      : "let"
-                    : "type",
-                )
-                .punctuation(" ")
-                .name(declaration.name);
-              if (declaration.kind === "TypeAlias") {
-                printer
-                  .typeParameters(declaration.typeParameters, true)
-                  .punctuation(" = ");
-                if (type) printer.type(type);
-              } else if (type) {
-                printer.punctuation(": ").type(type);
-              } else if (declaration.defaultValue !== undefined) {
-                printer.punctuation(" = ").tokens.push({
-                  kind: "literal",
-                  text: declaration.defaultValue,
-                });
-              }
-            },
-            signature && this.anchors.reflections.get(signature),
-          ),
+          code,
           definedIn(declaration.sources),
           this.text(declaration.comment?.summary),
-          this.typeParameterList(declaration.typeParameters, 2),
+          this.parameters(declaration.typeParameters, 2, true),
         );
         if (signature) {
           parts.push(this.signatureDetails(signature, 2, declaration));
@@ -1024,7 +1025,7 @@ class HtmlWriter {
           definedIn(declaration.sources),
           this.nodeBases(declaration),
           this.comment(declaration, 2),
-          this.typeParameterList(declaration.typeParameters, 2),
+          this.parameters(declaration.typeParameters, 2, true),
         );
         if (declaration.signatures) {
           parts.push(
@@ -1053,7 +1054,7 @@ class HtmlWriter {
           : memberSections.map((section) =>
               h(
                 null,
-                this.memberSectionHeading(section.title, section.title),
+                this.sectionHeading(section.title),
                 this.indexSections.get(section.title)?.description,
                 this.members(section.members, 3),
               ),
@@ -1134,62 +1135,28 @@ class HtmlWriter {
     );
   }
 
-  private typeParameterList(
-    parameters: TypeParameter[] | undefined,
+  private parameters(
+    parameters: (Parameter | TypeParameter)[] | undefined,
     level: number,
+    generic = false,
   ): Result | undefined {
-    if (parameters === undefined || parameters.length === 0) {
-      return undefined;
-    }
+    if (!parameters || parameters.length === 0) return undefined;
+    const entries = parameters.flatMap((parameter) => {
+      const id = generic ? this.anchors.reflections.get(parameter) : undefined;
+      const list = tokens((printer) => {
+        if (generic) printer.typeParameter(parameter, true);
+        else printer.parameter(parameter);
+      });
+      return [
+        h("dt", { id }, h("code", this.tokens(list))),
+        h("dd", this.text(parameter.comment)),
+      ];
+    });
+    const title = generic ? "Type parameters" : "Parameters";
     return h(
       null,
-      h(`h${level}.detail-title`, "Type parameters"),
-      h(
-        "dl.parameters",
-        parameters.flatMap((parameter) => [
-          h(
-            "dt",
-            { id: this.anchors.reflections.get(parameter) },
-            h(
-              "code",
-              this.tokens(
-                tokens((printer) => {
-                  printer.typeParameter(parameter, true);
-                }),
-              ),
-            ),
-          ),
-          h("dd", this.text(parameter.comment)),
-        ]),
-      ),
-    );
-  }
-
-  private parameterList(
-    parameters: Parameter[],
-    level: number,
-  ): Result | undefined {
-    if (parameters.length === 0) return undefined;
-    return h(
-      null,
-      h(`h${level}.detail-title`, "Parameters"),
-      h(
-        "dl.parameters",
-        parameters.flatMap((parameter) => [
-          h(
-            "dt",
-            h(
-              "code",
-              this.tokens(
-                tokens((printer) => {
-                  printer.parameter(parameter);
-                }),
-              ),
-            ),
-          ),
-          h("dd", this.text(parameter.comment)),
-        ]),
-      ),
+      h(`h${level}.detail-title`, title),
+      h("dl.parameters", entries),
     );
   }
 
@@ -1207,44 +1174,42 @@ class HtmlWriter {
     prefix: string,
     isSourceShown = true,
   ): Result[] {
-    return signaturesOf(declaration).map((signature) =>
-      h(
+    const { kind, flags, getSignature } = declaration;
+    const accessors = kind === "Accessor";
+    const list = overloads(declaration);
+    return list.map((signature) => {
+      const { name, sources, comment, parameters } = signature;
+      const id = this.anchors.reflections.get(signature);
+      const code = this.code(
+        (printer, multiline) => {
+          if (prefix) printer.keyword(prefix).punctuation(" ");
+          printer.modifiers(flags);
+          if (accessors) {
+            printer
+              .keyword(signature === getSignature ? "get" : "set")
+              .punctuation(" ")
+              .signature(signature, declaration.name);
+            return;
+          }
+          // Construct signatures are named new, methods may be too.
+          if (kind === "Method") {
+            printer.property(name);
+            if (flags.optional) printer.punctuation("?");
+          } else if (name) printer.name(name === "new" ? "new " : name);
+          printer.signature(signature, "", false, multiline);
+        },
+        undefined,
+        accessors ? 0 : parameters.length,
+      );
+      return h(
         "div.signature-block",
-        { id: this.anchors.reflections.get(signature) },
-        this.signature(signature, level, prefix, declaration, isSourceShown),
-      ),
-    );
-  }
-
-  private signature(
-    signature: Signature,
-    level: number,
-    prefix: string,
-    declaration: Declaration,
-    isSourceShown: boolean,
-  ): Result {
-    // Construct signatures are named `new`, methods may be too.
-    const name =
-      signature.name === "new" && declaration.kind !== "Method"
-        ? "new "
-        : signature.name;
-    return h(
-      null,
-      this.code((printer) => {
-        if (prefix) printer.keyword(prefix).punctuation(" ");
-        printer.modifiers(declaration.flags);
-        if (declaration.kind === "Method") {
-          printer.property(name);
-          if (declaration.flags.optional) printer.punctuation("?");
-          printer.signature(signature, "");
-        } else {
-          printer.signature(signature, name);
-        }
-      }),
-      isSourceShown ? definedIn(signature.sources) : undefined,
-      this.text(signature.comment?.summary),
-      this.signatureDetails(signature, level, declaration),
-    );
+        { id },
+        code,
+        isSourceShown ? definedIn(sources) : undefined,
+        this.text(comment?.summary),
+        this.signatureDetails(signature, level, declaration),
+      );
+    });
   }
 
   private signatureDetails(
@@ -1258,8 +1223,8 @@ class HtmlWriter {
       (declaration.type?.type === "function" ? declaration.comment : undefined);
     return h(
       null,
-      this.typeParameterList(signature.typeParameters, level),
-      this.parameterList(signature.parameters, level),
+      this.parameters(signature.typeParameters, level, true),
+      this.parameters(signature.parameters, level),
       ...(signature.returns
         ? [
             h(`h${level}.detail-title`, "Returns"),
@@ -1314,21 +1279,11 @@ class HtmlWriter {
   }
 
   private relations(declaration: Declaration): Result | undefined {
-    if (declaration.inheritedFrom) {
-      return h(
-        "p.relation",
-        "Inherited from ",
-        h("code", this.type(declaration.inheritedFrom)),
-      );
-    }
-    if (declaration.overwrites) {
-      return h(
-        "p.relation",
-        "Overrides ",
-        h("code", this.type(declaration.overwrites)),
-      );
-    }
-    return undefined;
+    const type = declaration.inheritedFrom ?? declaration.overwrites;
+    const label = declaration.inheritedFrom ? "Inherited from " : "Overrides ";
+    return type
+      ? h("p.relation", label, h("code", this.type(type)))
+      : undefined;
   }
 
   private members(members: Declaration[], level: number): Result[] {
@@ -1336,9 +1291,9 @@ class HtmlWriter {
   }
 
   private member(member: Declaration, level: number): Result {
-    const anchor = this.anchorOf(member);
+    const [home, anchor] = this.router.url(member)?.split("#") ?? [];
     // Members in several categories are documented in the first.
-    const home = this.router.url(member)?.split("#")[0];
+
     if (
       this.rendered.has(member) ||
       (home !== undefined && home !== this.page)
@@ -1349,49 +1304,16 @@ class HtmlWriter {
       );
     }
     this.rendered.add(member);
-    const flags = (
-      ["static", "abstract", "protected", "readonly", "optional"] as const
-    ).filter((flag) => member.flags[flag]);
-    if (isDeprecated(member)) flags.push("deprecated" as "static");
     // A member's only source is on its heading's row; overloads show theirs.
     let sources: Source[] | undefined;
     let body: Child;
     switch (member.kind) {
       case "Constructor":
-      case "Method": {
-        const list = signaturesOf(member);
+      case "Method":
+      case "Accessor": {
+        const list = overloads(member);
         if (list.length === 1) [{ sources }] = list;
         body = this.signatures(member, level + 1, "", list.length > 1);
-        break;
-      }
-      case "Accessor": {
-        const accessors = [member.getSignature, member.setSignature];
-        const present = accessors.filter(
-          (signature) => signature !== undefined,
-        );
-        if (present.length === 1) [{ sources }] = present;
-        body = h(
-          null,
-          accessors.map((signature, index) =>
-            signature
-              ? h(
-                  // Getters and setters are apart, as overloads are.
-                  "div.signature-block",
-                  { id: this.anchors.reflections.get(signature) },
-                  this.code((printer) => {
-                    printer
-                      .modifiers(member.flags)
-                      .keyword(index === 0 ? "get" : "set")
-                      .punctuation(" ")
-                      .signature(signature, member.name);
-                  }),
-                  present.length > 1 ? definedIn(signature.sources) : undefined,
-                  this.text(signature.comment?.summary),
-                  this.signatureDetails(signature, level + 1, member),
-                )
-              : undefined,
-          ),
-        );
         break;
       }
       case "Reference": {
@@ -1417,12 +1339,7 @@ class HtmlWriter {
             printer.modifiers(member.flags);
             printer.property(member.name);
             if (member.flags.optional) printer.punctuation("?");
-            if (member.type) printer.punctuation(": ").type(member.type);
-            else if (member.defaultValue !== undefined) {
-              printer
-                .punctuation(" = ")
-                .tokens.push({ kind: "literal", text: member.defaultValue });
-            }
+            valueType(printer, member);
           }),
           // Members of function types are described as functions.
           member.type?.type === "function"
@@ -1441,7 +1358,7 @@ class HtmlWriter {
       anchor === undefined
         ? breakable(member.name)
         : h("a.anchor", { href: `#${anchor}` }, breakable(member.name)),
-      flags.flatMap((flag) => [" ", h("span.badge", flag)]),
+      badges(member),
     );
     this.addAlias(heading, this.router.legacyAnchor(member));
     return h(
@@ -1450,40 +1367,26 @@ class HtmlWriter {
         class: isDeprecated(member) ? "member deprecated" : "member",
         tabindex: anchor === undefined ? undefined : "-1",
       },
-      h("div.member-header", heading, sourceLink(sources)),
+      h("div.member-header", heading, definedIn(sources, true)),
       body,
     );
   }
 
-  private searchIndex(): {
-    name: string;
-    kind: string;
-    url: string;
-    parent?: string;
-  }[] {
-    const entries: {
-      name: string;
-      kind: string;
-      url: string;
-      parent?: string;
-    }[] = [];
+  private searchIndex(): SearchEntry[] {
+    const entries: SearchEntry[] = [];
     const visit = (declaration: Declaration, parent?: Declaration): void => {
-      // Re-exports are found by their names, as what they re-export, and
-      // those of dependencies by their docs' URLs.
+      const { kind, type, name, target: id } = declaration;
+      // Dependency re-exports link directly to their external documentation.
       const external =
-        declaration.kind === "Reference" &&
-        declaration.type?.type === "reference" &&
-        declaration.type.target?.kind === "url"
-          ? declaration.type.target.url
+        kind === "Reference" && type?.type === "reference"
+          ? type.target
           : undefined;
-      const url = external ?? this.router.url(declaration);
-      const target =
-        declaration.target === undefined
-          ? declaration
-          : this.router.get(declaration.target);
+      const url =
+        external?.kind === "url" ? external.url : this.router.url(declaration);
+      const target = id === undefined ? declaration : this.router.get(id);
       if (url !== undefined && target && declaration.kind !== "Module") {
-        const entry: (typeof entries)[number] = {
-          name: declaration.name,
+        const entry: SearchEntry = {
+          name,
           kind: kindNames[target.kind],
           url,
         };

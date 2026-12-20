@@ -214,14 +214,23 @@ export class Router {
    * @returns Whether the declaration is documented inside the ancestor.
    */
   isWithin(declaration: Declaration, ancestor: Declaration): boolean {
+    return this.ancestors(declaration).includes(ancestor);
+  }
+
+  /**
+   * @param declaration A declaration.
+   * @returns Its containers, starting at the module.
+   */
+  ancestors(declaration: Declaration): Declaration[] {
+    const result: Declaration[] = [];
     for (
       let item = this.parents.get(declaration);
       item;
       item = this.parents.get(item)
     ) {
-      if (item === ancestor) return true;
+      result.unshift(item);
     }
-    return false;
+    return result;
   }
 
   /**
@@ -229,15 +238,9 @@ export class Router {
    * @returns Its name qualified by its module or namespace, as on the hierarchy page.
    */
   qualifiedName(declaration: Declaration): string {
-    const names: string[] = [];
-    for (
-      let item: Declaration | undefined = declaration;
-      item;
-      item = this.parents.get(item)
-    ) {
-      names.unshift(item.name);
-    }
-    return names.join(".");
+    return [...this.ancestors(declaration), declaration]
+      .map((item) => item.name)
+      .join(".");
   }
 
   private fileName(base: string): string {
