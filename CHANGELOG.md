@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2
 
 - Declaration files with syntax errors fail the build, naming the file and
   line, instead of dropping what could not be parsed.
