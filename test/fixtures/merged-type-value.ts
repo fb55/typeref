@@ -15,3 +15,5 @@ export type Instance = I;
 export type Constructor = typeof I;
 export type KindValue = typeof Kind;
 export type MergedValue = typeof merged;
+/** See {@link merged.x}. */
+export type Linked = number;

@@ -236,6 +236,27 @@ function kindOf(nodes: Node[]): Kind | undefined {
 }
 
 /**
+ * @param candidates Declarations with a name, such as a function and the
+ *   namespace merged into it.
+ * @param member The name looked up in it next, if any.
+ * @returns The first that has the member, or else the first.
+ */
+function withMember(
+  candidates: Declaration[],
+  member: string | undefined,
+): Declaration | undefined {
+  const parent =
+    member === undefined
+      ? undefined
+      : candidates.find((candidate) =>
+          (candidate.children ?? objectMembers(candidate) ?? []).some(
+            (child) => child.name === member,
+          ),
+        );
+  return parent ?? candidates[0];
+}
+
+/**
  * @param symbol Declarations sharing an exported name.
  * @returns The groups documented on separate pages.
  */
@@ -2606,12 +2627,18 @@ class Converter {
     const names = [...rest];
     let found: Declaration | undefined;
     for (const children of scopes) {
-      found ??= children.find((child) => child.name === first);
+      found ??= withMember(
+        children.filter((child) => child.name === first),
+        rest[0],
+      );
     }
     if (!found && source === undefined) {
       const symbol = this.program.getLocal(file, first);
       if (symbol.kind === "declaration") {
-        found = this.declarations.get(symbol.nodes[0]);
+        found = withMember(
+          symbol.nodes.flatMap((node) => this.declarations.get(node) ?? []),
+          rest[0],
+        );
       }
       // Members of Node.js's modules (`stream.Readable`) are on their pages.
       if (!found && (rest.length === 0 || symbol.kind === "builtin")) {
@@ -2653,8 +2680,12 @@ class Converter {
       const isStatic = separators[skipped + index] === ".";
       const candidates = children?.filter((child) => child.name === name) ?? [];
       found =
-        candidates.find((child) => Boolean(child.flags.static) === isStatic) ??
-        candidates[0];
+        withMember(
+          candidates.filter(
+            (child) => Boolean(child.flags.static) === isStatic,
+          ),
+          names[index + 1],
+        ) ?? withMember(candidates, names[index + 1]);
     }
     if (found?.kind === "Reference" && found.target !== undefined) {
       return { kind: "declaration", id: found.target };

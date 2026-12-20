@@ -305,6 +305,19 @@ describe("renderHtml", () => {
     expect(files.get("modules/merged.html")).toContain(
       'href="../variables/merged.x.html"',
     );
+    // Links find members of whichever declaration has them.
+    expect(files.get("types/Linked.html")).toContain(
+      'href="../variables/merged.x.html"',
+    );
+    // Other projects link to what typeref documented the names as before.
+    expect(JSON.parse(files.get("symbols.json")!)).toMatchObject({
+      symbols: Object.fromEntries([
+        ["I", "interfaces/I.html"],
+        ["Kind", "variables/Kind.html"],
+        ["merged", "functions/merged.html"],
+        ["merged.x", "variables/merged.x.html"],
+      ]),
+    });
   });
 
   it("shows the values of constants declared without types", async () => {

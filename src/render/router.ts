@@ -79,6 +79,26 @@ export function topLevel(project: Project): Declaration[] {
     : project.modules;
 }
 
+/** Kinds of merged declarations, in the order typeref chose one by before. */
+const mergedKinds: Kind[] = [
+  "Class",
+  "Interface",
+  "Enum",
+  "Function",
+  "Variable",
+  "TypeAlias",
+  "Namespace",
+];
+
+/**
+ * @param kind A declaration's kind.
+ * @returns Its rank among merged declarations; members have none.
+ */
+function mergedRank(kind: Kind): number {
+  const index = mergedKinds.indexOf(kind);
+  return index === -1 ? Infinity : index;
+}
+
 /**
  * @param declaration A declaration.
  * @returns The members of its object type, documented on its page if it has
@@ -326,10 +346,21 @@ export class Router {
    */
   symbolIndex(): SymbolIndex {
     const symbols = new Map<string, string>();
+    // Of a type and a value with a name, the one typeref documented both as
+    // before it gave them pages of their own.
+    const merged = new Map<string, Declaration>();
     const visit = (declaration: Declaration, prefix: string): void => {
       const name = `${prefix}${declaration.name}`;
       const url = this.url(declaration);
-      if (url !== undefined && !symbols.has(name)) symbols.set(name, url);
+      const other = merged.get(name);
+      if (
+        url !== undefined &&
+        (other === undefined ||
+          mergedRank(declaration.kind) < mergedRank(other.kind))
+      ) {
+        symbols.set(name, url);
+        merged.set(name, declaration);
+      }
       // `Class.member` is the static member, as in TypeDoc's references.
       const children = [
         ...(declaration.children ?? []),
