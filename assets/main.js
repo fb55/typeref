@@ -197,19 +197,23 @@ function whenMatches(query, listener) {
 // The navigation is a sidebar, or on narrow screens a drawer.
 const site = document.querySelector("#Site-Navigation");
 
+/**
+ * Scrolls a list, not the page, to show an element in it.
+ * @param {Element|null} element Element to show.
+ * @param {HTMLElement} list Scrolling list around it.
+ */
+function reveal(element, list) {
+  if (!element || list.clientHeight === 0) return;
+  const box = element.getBoundingClientRect();
+  const top = box.top - list.getBoundingClientRect().top - list.clientTop;
+  if (top < 0 || top + box.height > list.clientHeight) {
+    list.scrollTop += top - list.clientHeight / 2;
+  }
+}
+
 if (site instanceof HTMLElement) {
-  /** Scrolls the navigation, not the page, to the current page's link. */
-  const showCurrent = () => {
-    const current = site.querySelector("[aria-current=page]");
-    if (!(current instanceof HTMLElement)) return;
-    const top = current.offsetTop;
-    if (
-      top < site.scrollTop ||
-      top + current.offsetHeight > site.scrollTop + site.clientHeight
-    ) {
-      site.scrollTop = top - site.clientHeight / 2;
-    }
-  };
+  const showCurrent = () =>
+    reveal(site.querySelector("[aria-current=page]"), site);
   // The drawer is modal: the page behind it is inert while it is open.
   const page = document.querySelectorAll(
     "body > :not(.layout, dialog), .layout > :not(#Site-Navigation)",
@@ -268,6 +272,24 @@ if (contents instanceof HTMLDetailsElement) {
       summary?.focus();
     }
   });
+}
+
+// The section in view, which CSS highlights, for assistive technology too,
+// kept in view in the contents' list.
+if (CSS.supports("scroll-target-group: auto")) {
+  const sync = () => {
+    setTimeout(() => {
+      const current = document.querySelector(".toc a:target-current");
+      for (const link of document.querySelectorAll(".toc a")) {
+        link.setAttribute("aria-current", String(link === current));
+      }
+      const list = current?.closest(".toc-list");
+      if (list instanceof HTMLElement) reveal(current, list);
+    }, 0);
+  };
+  sync();
+  document.addEventListener("scrollend", sync);
+  addEventListener("hashchange", sync);
 }
 
 export {};
