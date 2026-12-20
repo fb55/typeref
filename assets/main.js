@@ -1,4 +1,4 @@
-// Search, the keyboard shortcut, and the current section.
+// Search, the keyboard shortcut, and navigation.
 const base = new URL(document.body.dataset.base, location.href);
 /** @type {HTMLDialogElement} */
 const dialog = document.querySelector("#Search-Dialog");
@@ -16,11 +16,9 @@ results.addEventListener("click", (event) => {
 /** @type {Promise<Entry[]> | undefined} */
 let index;
 
-/** @param {string} text Message for the list and screen readers. */
+/** @param {string} text Message for the search status. */
 function message(text) {
-  const item = document.createElement("li");
-  item.textContent = text;
-  results.replaceChildren(item);
+  results.replaceChildren();
   searchStatus.textContent = text;
 }
 
@@ -66,43 +64,31 @@ async function search(query) {
     });
   const entries = await index;
   if (input.value !== query) return;
-  const term = query.trim();
-  const needle = term.toLowerCase();
-  const matches = [];
+  const needle = query.trim().toLowerCase();
+  const exact = [];
+  const qualified = [];
+  const prefixes = [];
+  const other = [];
   for (const entry of entries) {
     if (!needle) break;
-    const { name, parent, kind } = entry;
-    const exact = parent === undefined ? name : `${parent}.${name}`;
-    const full = exact.toLowerCase();
-    if (!full.includes(needle)) continue;
-    const local = name.toLowerCase();
-    // Exact names before qualified suffixes, then prefixes and substrings.
-    let rank = 8;
-    if (local === needle) {
-      rank = Number(name !== term) * 2 + Number(kind === "Property");
-    } else if (full === needle || full.endsWith(`.${needle}`)) {
-      rank = exact === term || exact.endsWith(`.${term}`) ? 4 : 5;
-    } else if (local.startsWith(needle)) rank = 6;
-    else if (full.startsWith(needle)) rank = 7;
-    matches.push({
-      entry,
-      rank,
-      length: name.length,
-      owner: parent?.length ?? 0,
-    });
+    const name = entry.name.toLowerCase();
+    const full =
+      entry.parent === undefined
+        ? name
+        : `${entry.parent}.${name}`.toLowerCase();
+    if (name === needle) exact.push(entry);
+    else if (full === needle || full.endsWith(`.${needle}`)) {
+      qualified.push(entry);
+    } else if (name.startsWith(needle)) prefixes.push(entry);
+    else if (full.includes(needle)) other.push(entry);
   }
-  matches.sort(
-    (left, right) =>
-      left.rank - right.rank ||
-      left.length - right.length ||
-      left.owner - right.owner,
-  );
+  const matches = [...exact, ...qualified, ...prefixes, ...other];
   if (needle && matches.length === 0) {
     message("No results");
     return;
   }
   results.replaceChildren(
-    ...matches.slice(0, 20).map(({ entry }) => result(entry)),
+    ...matches.slice(0, 20).map((entry) => result(entry)),
   );
   const count = results.childElementCount;
   searchStatus.textContent =
@@ -197,24 +183,6 @@ if (/Mac|iPhone|iPad/u.test(navigator.platform)) {
 }
 
 /**
- * Scrolls a list to an element, if it is not wholly in view.
- *
- * @param {HTMLElement} element An element in the list.
- * @param {HTMLElement} list The list.
- */
-function reveal(element, list) {
-  // Keep the document stationary when revealing a link in a nested list.
-  const top =
-    element.offsetTop - (element.offsetParent === list ? 0 : list.offsetTop);
-  if (
-    top < list.scrollTop ||
-    top + element.offsetHeight > list.scrollTop + list.clientHeight
-  ) {
-    list.scrollTop = top - list.clientHeight / 2;
-  }
-}
-
-/**
  * @param {string} query Media query.
  * @param {(matches:boolean)=>void} listener Called now and on changes.
  * @returns The live query.
@@ -233,7 +201,14 @@ if (site instanceof HTMLElement) {
   /** Scrolls the navigation, not the page, to the current page's link. */
   const showCurrent = () => {
     const current = site.querySelector("[aria-current=page]");
-    if (current instanceof HTMLElement) reveal(current, site);
+    if (!(current instanceof HTMLElement)) return;
+    const top = current.offsetTop;
+    if (
+      top < site.scrollTop ||
+      top + current.offsetHeight > site.scrollTop + site.clientHeight
+    ) {
+      site.scrollTop = top - site.clientHeight / 2;
+    }
   };
   // The drawer is modal: the page behind it is inert while it is open.
   const page = document.querySelectorAll(
@@ -271,24 +246,9 @@ if (contents instanceof HTMLDetailsElement) {
   summary?.addEventListener("click", (event) => {
     if (wide.matches) event.preventDefault();
   });
-  contents.addEventListener("toggle", () => {
-    if (contents.open && !wide.matches) syncCurrent();
-  });
-  // Above the page, it closes once a section is chosen, or on leaving it.
-  contents.addEventListener("click", (event) => {
-    if (!(event.target instanceof Element)) return;
-    const link = event.target.closest("a");
-    if (!link) return;
-    if (!wide.matches) contents.open = false;
-    // Following the same fragment again doesn't fire hashchange.
-    if (
-      link.hash === location.hash &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.shiftKey &&
-      !event.altKey
-    ) {
-      setTimeout(followHash, 0);
+  contents.addEventListener("click", ({ target }) => {
+    if (!wide.matches && target instanceof Element && target.closest("a")) {
+      contents.open = false;
     }
   });
   // Ignore focus loss to a scrollbar or a non-focusable heading inside.
@@ -309,72 +269,5 @@ if (contents instanceof HTMLDetailsElement) {
     }
   });
 }
-
-const tracksSections = CSS.supports("scroll-target-group: auto");
-
-// Undefined until the initial jump, null once the reader scrolls away.
-/** @type {number | null | undefined} */
-let linkedAt;
-
-const links = [...document.querySelectorAll(".toc a")];
-const list = document.querySelector(".toc-list");
-function syncCurrent() {
-  const target =
-    linkedAt !== null && location.hash
-      ? links.find(
-          (link) =>
-            link instanceof HTMLAnchorElement && link.hash === location.hash,
-        )
-      : undefined;
-  const current =
-    target ??
-    (tracksSections ? document.querySelector(".toc a:target-current") : null);
-  if (tracksSections) {
-    for (const link of links) {
-      link.setAttribute("aria-current", String(link === current));
-    }
-  }
-  if (
-    current instanceof HTMLElement &&
-    list instanceof HTMLElement &&
-    list.clientHeight > 0
-  ) {
-    reveal(current, list);
-  }
-}
-
-function followHash() {
-  linkedAt = scrollY;
-  syncCurrent();
-}
-
-function hashInView() {
-  const top = document.querySelector(":target")?.getBoundingClientRect().top;
-  return top !== undefined && top >= 0 && top < innerHeight;
-}
-
-// Reloads and history restore the reader's place without a scrollend.
-addEventListener("load", () => {
-  if (linkedAt === undefined && !hashInView()) linkedAt = null;
-  if (linkedAt !== null) followHash();
-  else if (tracksSections) {
-    // The first layout after load can still change :target-current.
-    requestAnimationFrame(() => {
-      requestAnimationFrame(syncCurrent);
-    });
-  }
-});
-addEventListener("hashchange", followHash);
-document.addEventListener("scrollend", () => {
-  // The browser updates :target-current after scrolling ends. The initial
-  // fragment jump can finish before images have loaded.
-  setTimeout(() => {
-    if (linkedAt === undefined && hashInView()) followHash();
-    if (scrollY !== linkedAt) {
-      linkedAt = null;
-      if (tracksSections) syncCurrent();
-    }
-  }, 0);
-});
 
 export {};

@@ -42,10 +42,6 @@ body {
 }
 
 a {
-  transition:
-    color 0.15s,
-    text-decoration-color 0.15s,
-    border-color 0.15s;
   color: var(--accent);
   text-decoration-thickness: from-font;
   text-underline-offset: 0.15em;
@@ -147,35 +143,21 @@ main h2 > a {
   text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
 }
 
-h1,
-h2,
-h3,
-h4 {
+:is(h1, h2, h3, h4) {
   line-height: 1.25;
   text-wrap: balance;
 }
-
-p {
-  text-wrap: pretty;
-}
-
 .skip {
   position: absolute;
-  left: 0.5rem;
-  top: -4rem;
   z-index: 10;
-  padding: 0.4rem 0.75rem;
-  border: 2px solid var(--accent);
-  border-radius: 0.4rem;
   background: var(--background);
+  padding: 0.5rem;
 }
-
-.skip:focus {
-  top: 0.5rem;
+.skip:not(:focus) {
+  top: -10rem;
 }
-
 /* The header's content aligns with the layout's. */
-:is(.top, .site-bar, .search-bar, .overview, .browse) {
+:is(.top, .site-bar, .search-bar, .overview, .browse, .search-button) {
   display: flex;
   align-items: center;
 }
@@ -211,16 +193,6 @@ p {
   font-weight: 400;
 }
 
-.version {
-  font-size: 0.875em;
-}
-
-.site-title {
-  min-width: 0;
-  font-weight: 600;
-  overflow-wrap: break-word;
-}
-
 /* Zoomed text keeps the project's name readable; the drawer has the version. */
 @media (width < 30rem) {
   .top .version {
@@ -229,10 +201,6 @@ p {
 }
 
 :is(.top, .site-bar, .search-bar) button {
-  transition:
-    border-color 0.15s,
-    background-color 0.15s,
-    scale 0.1s;
   flex-shrink: 0;
   padding: 0.3rem 0.7rem;
   border: 1px solid var(--border);
@@ -243,44 +211,10 @@ p {
   cursor: pointer;
 }
 
-:is(.top, .site-bar, .search-bar) button:hover {
-  border-color: var(--muted);
-}
-
 .search-button {
-  display: inline-flex;
-  align-items: center;
+  margin-left: auto;
   gap: 0.5rem;
-  margin-left: auto;
 }
-
-.search-button::before {
-  content: "";
-  width: 18px;
-  height: 18px;
-  background: currentColor;
-  mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' d='M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6'/></svg>");
-}
-
-/* Where there is room, search looks like the field it opens. */
-@media (width >= 40rem) {
-  .search-button {
-    min-width: 17rem;
-    color: var(--muted);
-  }
-}
-
-.search-button kbd {
-  margin-left: auto;
-  color: var(--muted);
-}
-
-kbd {
-  padding: 0 0.3em;
-  border: 1px solid var(--border);
-  border-radius: 0.25em;
-}
-
 /* Touch keyboards have no shortcuts, and phones no room for them. */
 @media (width < 40rem), (pointer: coarse) {
   .search-button kbd {
@@ -331,10 +265,6 @@ main :is(p, li, dd, blockquote):is([align="center"], [align="center"] *) {
   font-size: 0.875rem;
   align-self: start;
 }
-.toc {
-  position: sticky;
-  z-index: 1;
-}
 /* Navigation group headings. */
 .site h2,
 .toc h3 {
@@ -343,11 +273,6 @@ main :is(p, li, dd, blockquote):is([align="center"], [align="center"] *) {
   font-size: 0.75rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-}
-
-.site h2 {
-  padding-inline: 0.625rem;
-  margin-top: 1.75rem;
 }
 
 :is(.site, .toc) ul,
@@ -366,112 +291,77 @@ main :is(p, li, dd, blockquote):is([align="center"], [align="center"] *) {
   padding-inline-start: 0.75rem;
 }
 
-/* Separate the project links from the API. */
-.site > ul:first-of-type:not(:has([data-k])) {
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--border-subtle);
-  font-weight: 550;
-}
-
-:is(.site, .toc) a {
-  margin-inline-start: -1px;
-  line-height: 1.4;
-  text-decoration: none;
-}
-
-.site a,
-.results a,
-.member-header {
+:is(.site, .toc, .results) a {
   display: flex;
   align-items: baseline;
-}
-
-.site a {
   gap: 0.55rem;
   padding: 0.44rem 0.625rem;
-  border-radius: 0.45rem;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-/* Reserve space for the current section marker. */
-.toc a {
-  display: block;
-  padding: 0.2rem 0.75rem;
-  border-inline-start: 2px solid transparent;
+  border-radius: 0.4rem;
   color: var(--text);
-  overflow-wrap: break-word;
-}
-
-:is(.site, .toc) a:hover {
-  color: var(--accent);
-  background: var(--surface);
-}
-
-:is(.site, .toc, .results) a:focus-visible {
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  text-decoration: none;
   outline-offset: -2px;
 }
-
-.toc a.protected {
-  font-size: 0.92em;
+.site h2 {
+  padding-inline: 0.625rem;
 }
-
-.toc a.protected:not(:hover, [aria-current="true"]) {
+.site a {
   color: var(--muted);
 }
-
-/* Declaration kind badges. */
+:is(.site, .toc, .results) a:hover,
+.results a:focus-visible,
+#Search-Dialog:has(input:focus) .results li:first-child a {
+  background: var(--surface);
+  color: var(--accent);
+}
+.site a[aria-current] {
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 600;
+}
 .site a[data-k]::before {
   content: attr(data-k) / "";
   flex: none;
   width: 1.45em;
   text-align: center;
   font: 600 0.75rem/1.45 var(--mono);
-
-  border-radius: 0.35em;
-  color: var(--kind);
-  background: color-mix(in srgb, var(--kind) 8%, var(--background));
 }
-
-.site a[aria-current] {
-  background: var(--tint);
-}
-.site a[aria-current],
-.toc a[aria-current="true"] {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-/* The section in view, where browsers track it. */
-@supports (scroll-target-group: auto) {
+@supports (scroll-target-group: auto) and selector(:target-current) {
   .toc {
     scroll-target-group: auto;
   }
-
-  .toc a[aria-current="true"] {
-    border-inline-start-color: var(--accent);
+  .toc a:target-current {
+    color: var(--accent);
+    font-weight: 600;
+    background: var(--tint);
   }
 }
-
+.toc a {
+  display: block;
+}
+.toc {
+  position: sticky;
+  top: var(--header-height);
+  z-index: 1;
+  background: var(--background);
+}
 .toc summary {
   font-weight: 600;
+  padding: 0.6rem 0;
+  cursor: pointer;
 }
 :is(.toc-list, .site) {
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.toc-list {
+  max-height: calc(100dvh - var(--header-height) - 4rem);
 }
 .toc-list h3:first-child {
   margin-top: 0;
 }
-.toc-list {
-  background: var(--background);
-  max-height: calc(100dvh - var(--header-height) - 4rem);
-}
-/* The navigation, in a drawer from the start edge. */
-.menu-button {
-  margin-inline-start: -0.25rem;
-}
-
 .site {
   inset: 0 auto 0 0;
   width: min(20rem, 100% - 3rem);
@@ -491,30 +381,6 @@ main :is(p, li, dd, blockquote):is([align="center"], [align="center"] *) {
   justify-content: space-between;
   margin: 0 -1.25rem 0.5rem;
   padding: 0.75rem 1.25rem;
-}
-
-/* Touch targets. */
-@media (width < 60rem), (pointer: coarse) {
-  :is(.site, .toc) a {
-    padding-block: 0.45rem;
-  }
-
-  :is(.top, .site-bar, .search-bar) button {
-    min-height: 2.5rem;
-  }
-}
-
-/* It slides in; closing, or a resize past the breakpoint, is instant. */
-@media (width < 60rem) and (prefers-reduced-motion: no-preference) {
-  .site:popover-open {
-    transition: translate 0.2s ease-out;
-  }
-
-  @starting-style {
-    .site:popover-open {
-      translate: -100% 0;
-    }
-  }
 }
 
 @media (width >= 60rem) {
@@ -544,49 +410,20 @@ main :is(p, li, dd, blockquote):is([align="center"], [align="center"] *) {
     border-inline-end: 1px solid var(--border-subtle);
     background: color-mix(in srgb, var(--surface) 70%, var(--background));
     color: inherit;
-    scrollbar-width: thin;
   }
 }
 
-/* Above the page, the contents share its grid cell except on short screens. */
 @media (width < 80rem) {
   .layout:has(> .toc) {
     padding-top: 0;
   }
-  .layout:has(.toc) .site {
+  .layout:has(> .toc) .site {
     margin-top: 0;
   }
   .toc {
     grid-area: main;
-    top: var(--header-height);
-    border-bottom: 1px solid var(--border-subtle);
-    background: var(--background);
+    border-bottom: 1px solid var(--border);
   }
-  .toc summary {
-    padding: 0.6rem 0;
-    cursor: pointer;
-  }
-  .toc-list h3:first-child {
-    margin-top: 0.25rem;
-  }
-  .toc-list {
-    padding: 0.5rem 0 0.75rem;
-  }
-}
-
-@media (width < 60rem) {
-  .toc {
-    margin-inline: -1rem;
-  }
-  .toc summary {
-    padding-inline: 1rem;
-  }
-  .toc-list {
-    padding: 0 1rem 0.75rem;
-  }
-}
-
-@media (height >= 30rem) and (width < 80rem) {
   html:has(.toc) {
     scroll-padding-top: calc(var(--header-height) + 3.5rem);
   }
@@ -594,50 +431,6 @@ main :is(p, li, dd, blockquote):is([align="center"], [align="center"] *) {
     margin-top: 4.25rem;
   }
 }
-
-@media (height >= 30rem) and (width < 60rem) {
-  .toc:has(details[open]) {
-    box-shadow: 0 0.75rem 1.5rem light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 45%));
-  }
-}
-
-@media (height >= 30rem) and (60rem <= width < 80rem) {
-  .toc-list {
-    position: absolute;
-    top: 100%;
-    left: -0.75rem;
-    width: min(24rem, 100% + 1.5rem);
-    padding-inline: 0.75rem;
-    border: 1px solid var(--border);
-    border-top: 0;
-    border-radius: 0 0 0.5rem 0.5rem;
-    box-shadow: 0 0.75rem 1.5rem light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 45%));
-  }
-}
-/* Short screens keep the header only. The contents scroll away. */
-@media (height < 30rem) and (width < 80rem) {
-  .layout {
-    grid-template-areas: "toc" "main";
-    grid-template-rows: auto 1fr;
-  }
-  .toc {
-    grid-area: toc;
-    position: static;
-  }
-  .toc + main {
-    margin-top: 1.5rem;
-  }
-  .toc-list {
-    max-height: none;
-  }
-}
-
-@media (height < 30rem) and (60rem <= width < 80rem) {
-  .layout {
-    grid-template-areas: "site toc" "site main";
-  }
-}
-
 @media (width >= 80rem) {
   .layout {
     grid-template-areas: "site main toc";
@@ -647,23 +440,13 @@ main :is(p, li, dd, blockquote):is([align="center"], [align="center"] *) {
     grid-area: toc;
     top: calc(var(--header-height) + 1.5rem);
   }
-  /* As a column the contents are always open. */
-  .toc details::details-content {
-    content-visibility: visible;
-  }
   .toc summary {
     display: block;
-    margin-bottom: 0.5rem;
-    font-size: 0.8125rem;
     cursor: default;
+    padding: 0 0 0.5rem;
   }
-
-  .toc summary::-webkit-details-marker {
-    display: none;
-  }
-  .toc-list {
-    max-height: calc(100dvh - var(--header-height) - 5rem);
-    scrollbar-width: thin;
+  .toc a {
+    padding-block: 0.2rem;
   }
 }
 h1 {
@@ -672,7 +455,7 @@ h1 {
   letter-spacing: -0.04em;
 }
 
-main h2 {
+main h2:not(.member-name, .detail-title) {
   margin: 2.5rem 0 0.5rem;
   padding-bottom: 0.3rem;
   border-bottom: 1px solid var(--border-subtle);
@@ -680,93 +463,72 @@ main h2 {
   letter-spacing: -0.025em;
 }
 
-.page-header {
-  margin-bottom: 1rem;
+header .kind {
+  margin-bottom: 0.45rem;
 }
-
-.kind {
-  margin: 0 0 0.45rem;
-  font-size: 0.8125rem;
-  font-weight: 650;
-}
-
 .kind,
-.results .result-kind {
-  display: inline-block;
-  border-radius: 0.4rem;
-  padding: 0.15rem 0.55rem;
+.result-kind,
+.site a[data-k]::before {
+  border-radius: 0.35em;
   color: var(--kind, var(--accent));
   background: color-mix(in srgb, currentColor 9%, transparent);
 }
-
-.badge {
+:is(.kind, .result-kind) {
   display: inline-block;
+  margin: 0;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.site-title {
+  overflow-wrap: anywhere;
+}
+.result-kind {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.badge {
   padding: 0 0.45em;
   border: 1px solid var(--border);
   border-radius: 1em;
-  font-family: var(--font);
-  font-size: 0.75rem;
-  vertical-align: middle;
+  font: 0.75rem var(--font);
 }
-
+:is(.source, .source-link, .relation, .path, .search-help, .result-parent) {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
 .source {
-  margin: 0 0 1rem;
-  color: var(--muted);
-  font-size: 0.8rem;
+  margin-top: 0;
 }
-
-.source a,
-.source-link {
-  color: var(--muted);
-}
-
-/* Members: one rule between each, their name and source on one row. */
 .member {
-  --bleed: 0.75rem;
-  --glow: color-mix(in srgb, var(--accent) 10%, transparent);
   padding-block: 1.75rem;
 }
-
 .member + .member {
   border-top: 1px solid var(--border-subtle);
 }
 
 .member-header {
-  flex-wrap: wrap;
+  display: flex;
+  align-items: baseline;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 0.25rem 1rem;
   margin-bottom: 0.75rem;
 }
-
 .member-name {
-  position: relative;
-  min-width: 0;
   margin: 0;
-  padding: 0;
-  border: 0;
   font: 600 1.25rem/1.25 var(--mono);
 }
-
-.source-link {
-  min-width: 0;
-  font-size: 0.8rem;
+.fragment-alias {
+  display: inline-block;
 }
-
-.anchor,
-.path a {
+:is(.member-name, .fragment-alias) {
+  scroll-margin-top: 1.25rem;
+}
+:is(.anchor, .path a):not(:hover) {
   color: inherit;
   text-decoration: none;
 }
-
-.anchor {
-}
-
-/* Where a link to the member lands. */
-.anchor:hover,
-.member-name:is(:target, :has(> .fragment-alias:target)) .anchor {
-  color: var(--accent);
-}
-
 .site a.deprecated,
 .deprecated > .member-header .anchor,
 dt.deprecated a {
@@ -787,10 +549,6 @@ dt.deprecated a {
   border: 0;
   font: 650 1.05rem/1.25 var(--font);
   letter-spacing: -0.015em;
-}
-
-.detail-title + p {
-  margin-top: 0;
 }
 
 /* Parameters: each over its description, as types can be long. */
@@ -827,14 +585,10 @@ dd > p:last-child,
   margin-bottom: 0;
 }
 
-dl.parameters dt > code,
-.returns > code,
-.relation > code,
-dl.index dt code {
+:is(dt, .returns, .relation) code {
   padding: 0;
   background: none;
 }
-
 dl.parameters dt > code > :first-child {
   font-weight: 600;
 }
@@ -896,27 +650,6 @@ dl.index:not(:has(dd:not(:empty))) dt {
   min-width: 0;
 }
 
-dl.index:not(:has(dd:not(:empty))) dt a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 0.6rem;
-  text-decoration: none;
-  gap: 0.75rem;
-  height: 100%;
-}
-
-dl.index:not(:has(dd:not(:empty))) dt a:hover {
-  background: var(--tint);
-  border-color: var(--accent);
-}
-
-dl.index:not(:has(dd:not(:empty))) dt a::after {
-  content: "→" / "";
-}
-
 dl.index dt code {
   overflow-wrap: anywhere;
 }
@@ -943,24 +676,6 @@ blockquote {
   margin: 1rem 0;
   padding-inline-start: 1rem;
   border-inline-start: 3px solid var(--border);
-  color: var(--muted);
-}
-
-main h3:not(.member-name, .detail-title) {
-  margin: 1.75rem 0 0.5rem;
-  font-size: 1.2rem;
-}
-
-main li + li {
-  margin-top: 0.25rem;
-}
-
-ul.types {
-  padding-left: 1.25rem;
-}
-
-:is(.relation, .path, .search-help) {
-  font-size: 0.875rem;
   color: var(--muted);
 }
 
@@ -992,7 +707,7 @@ img {
 #Search-Dialog {
   width: min(40rem, 100% - 2rem);
   max-height: min(32rem, 100dvh - 4rem);
-  margin: 4rem auto auto;
+  margin: min(4rem, 6dvh) auto auto;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 0.75rem;
@@ -1004,23 +719,12 @@ img {
 /* The input stays in place while the results scroll. */
 #Search-Dialog[open] {
   overscroll-behavior: contain;
-  transition:
-    opacity 0.15s ease-out,
-    translate 0.2s ease-out;
   display: flex;
   flex-direction: column;
 }
 
-@media (width < 40rem) {
-  #Search-Dialog {
-    max-height: min(32rem, 100dvh - 1.5rem);
-    margin-top: clamp(0.75rem, 6dvh, 4rem);
-  }
-}
-
 #Search-Dialog::backdrop,
 .site::backdrop {
-  transition: background-color 0.2s;
   overflow: hidden;
   overscroll-behavior: contain;
   background: rgb(0 0 0 / 40%);
@@ -1032,34 +736,16 @@ img {
   border-bottom: 1px solid var(--border);
 }
 
-/* The bar shows the input's focus. */
-.search-bar:focus-within {
-  border-bottom-color: var(--accent);
-}
-
-.search-bar input::-webkit-search-cancel-button {
-  display: none;
-}
-
 .search-bar input {
   flex: 1;
   min-width: 0;
-  padding: 0.4rem 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
   font: inherit;
-  outline: none;
+  padding: 0.4rem;
 }
-
-.search-status {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+.search-status:not(:empty) {
+  padding: 0.5rem 1rem;
+  color: var(--muted);
 }
-
 .results {
   flex: 1;
   margin: 0;
@@ -1068,252 +754,27 @@ img {
   list-style: none;
 }
 
-.results li:not(:has(a)) {
-  padding: 0.4rem 0.6rem;
-  color: var(--muted);
-}
-
-.results a {
-  gap: 0.75rem;
-  line-height: 1.35;
-  padding: 0.4rem 0.6rem;
-  border-radius: 0.4rem;
-  color: var(--text);
-  text-decoration: none;
-}
-
-@media (pointer: coarse) {
-  .results a {
-    min-height: 44px;
-    padding-block: 0.7rem;
-  }
-}
-
-/* Enter in the input opens the first result. */
-.results a:is(:hover, :focus-visible),
-#Search-Dialog:has(input:focus) .results li:first-child a {
-  background: var(--surface);
-}
-
 /* Qualified names wrap within narrow dialogs, after their dots. */
 .results a > :first-child {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.results .result-kind {
-  flex-shrink: 0;
-  margin-left: auto;
-  white-space: nowrap;
-  font-size: 0.8rem;
-}
-
-.results .result-parent {
-  color: var(--muted);
-}
-
-/*
- * Motion and color: small touches, each with a job. Movement is only for
- * those who have not asked for less; fades of color are for everyone.
- */
-
-/* Pages change in place: the header and navigation stay, the page fades in. */
-@media (prefers-reduced-motion: no-preference) {
-  @view-transition {
-    navigation: auto;
-  }
-
-  .top {
-    view-transition-name: top;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) and (width >= 60rem) {
-  .site {
-    view-transition-name: site;
-  }
-}
-
-/* The contents bar holds still under the header, too. */
-@media (prefers-reduced-motion: no-preference) and (width < 80rem) {
-  .toc {
-    view-transition-name: toc;
-  }
-}
-
-::view-transition-old(root) {
-  animation: 0.12s ease-out both fade-out;
-}
-
-::view-transition-new(root) {
-  animation: 0.22s ease-out both page-in;
-}
-
-@keyframes fade-out {
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes page-in {
-  from {
-    opacity: 0;
-    translate: 0 0.4rem;
-  }
-}
-
-::selection {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-}
-
-/* What a page documents, marked in the color its names have in code. */
-[data-k],
-[data-kind] {
-  --kind: var(--accent);
-}
-
-[data-k="C"],
 [data-kind="Class"] {
   --kind: var(--name);
 }
-
-:is(
-  [data-k="I"],
-  [data-k="T"],
-  [data-kind="Interface"],
-  [data-kind="Type Alias"]
-) {
+:is([data-kind="Interface"], [data-kind="Type Alias"]) {
   --kind: var(--type);
 }
-
-:is(
-  [data-k="F"],
-  [data-kind="Function"],
-  [data-kind="Method"],
-  [data-kind="Constructor"]
-) {
+:is([data-kind="Function"], [data-kind="Method"], [data-kind="Constructor"]) {
   --kind: var(--parameter);
 }
-
-:is(
-  [data-k="V"],
-  [data-kind="Variable"],
-  [data-kind="Property"],
-  [data-kind="Accessor"]
-) {
+:is([data-kind="Variable"], [data-kind="Property"], [data-kind="Accessor"]) {
   --kind: var(--green);
 }
-
-:is([data-k="E"], [data-kind="Enumeration"], [data-kind="Enumeration Member"]) {
+[data-kind^="Enumeration"] {
   --kind: var(--keyword);
 }
-
-/* Arriving at a member, it glows briefly, a little wider than its text. */
-@media screen and (prefers-reduced-motion: no-preference) {
-  .member:has(
-    > .member-header > .member-name:target,
-    > .member-header > .member-name > .fragment-alias:target
-  ) {
-    animation: arrive 2s ease-out;
-  }
-}
-
-/* Its glow lands clear of the sticky bars above it. */
-.fragment-alias {
-  display: inline-block;
-}
-
-.member-name,
-.fragment-alias {
-  scroll-margin-top: 1.25rem;
-}
-
-@keyframes arrive {
-  from,
-  30% {
-    background-color: var(--glow);
-    box-shadow:
-      calc(-1 * var(--bleed)) 0 var(--glow),
-      var(--bleed) 0 var(--glow);
-  }
-}
-
-/* The glow reaches the screen's edges on phones. */
-@media (width < 60rem) {
-  .member {
-    --bleed: 1rem;
-  }
-}
-
-/* Members' links show themselves on hover, in the margin before the name,
-   taking no room from what follows. */
-
-@media (width >= 60rem) {
-  .member-name .anchor::before {
-    content: "#" / "";
-    position: absolute;
-    inset-inline-end: 100%;
-    padding-inline-end: 0.3em;
-    color: var(--muted);
-    font-weight: 400;
-    opacity: 0;
-    transition: opacity 0.15s;
-  }
-
-  .anchor:focus-visible::before {
-    opacity: 1;
-  }
-
-  /* Hovered, where pointers hover and the margin has room for it. */
-  @media (hover: hover) {
-    .member-header:hover .anchor::before {
-      opacity: 1;
-    }
-  }
-}
-
-.toc a:not([aria-current="true"]):hover {
-  border-inline-start-color: var(--border);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :is(.top, .site-bar, .search-bar) button:active {
-    scale: 0.97;
-  }
-}
-@starting-style {
-  #Search-Dialog[open] {
-    opacity: 0;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    #Search-Dialog[open] {
-      translate: 0 -0.5rem;
-    }
-  }
-}
-/* Backdrops darken gradually. */
-@starting-style {
-  #Search-Dialog[open]::backdrop,
-  .site:popover-open::backdrop {
-    background-color: transparent;
-  }
-}
-
-/* Collapsed contents fade open. */
-@media (width < 80rem) {
-  .toc details::details-content {
-    opacity: 0;
-    transition:
-      opacity 0.15s ease-out,
-      content-visibility 0.15s;
-    transition-behavior: allow-discrete;
-  }
-
-  .toc details[open]::details-content {
-    opacity: 1;
-  }
-}
-
 .path {
   margin-bottom: 1.25rem;
 }
@@ -1323,18 +784,9 @@ img {
   flex-wrap: wrap;
 }
 
-.path li + li {
-  margin-top: 0;
-}
-
 .path li + li::before {
   content: "/" / "";
   margin-inline: 0.5em;
-}
-
-.path a:hover {
-  color: var(--accent);
-  text-decoration: underline;
 }
 
 .overview {
@@ -1364,12 +816,6 @@ img {
   font-weight: 600;
 }
 
-.browse::after {
-  content: "→" / "";
-  font-size: 1.2em;
-  line-height: 1;
-}
-
 .browse:hover {
   text-decoration: underline;
 }
@@ -1386,47 +832,31 @@ img {
   }
 }
 
-@media print {
-  :root {
-    color-scheme: light;
-  }
+.browse::after {
+  content: "→" / "";
+  font-size: 1.2em;
+  line-height: 1;
+}
 
-  .top,
-  .site,
-  .toc,
-  .skip,
-  #Search-Dialog[open],
-  .browse {
+@media (pointer: coarse) {
+  :is(.top, .site-bar, .search-bar) button,
+  .results a,
+  .toc a {
+    min-height: 2.5rem;
+  }
+}
+@media print {
+  :is(.top, .site, .toc, .skip, #Search-Dialog, .browse) {
     display: none;
   }
-
   body .layout {
     display: block;
-    padding: 0;
   }
-
-  .layout main,
   .layout .toc + main {
     margin: 0;
-    container-type: normal;
   }
-
   pre:not(.signature) {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-  }
-
-  h1,
-  h2,
-  h3,
-  h4,
-  .member-header,
-  dt {
-    break-after: avoid;
-  }
-
-  pre,
-  tr {
-    break-inside: avoid;
   }
 }

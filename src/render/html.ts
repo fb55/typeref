@@ -99,18 +99,16 @@ function definedIn(
 }
 
 function badges(declaration: Declaration, page = false): Child {
-  const flags: string[] = [];
-  for (const flag of [
+  const names = [
     "static",
     "abstract",
     "protected",
     "readonly",
     "optional",
-  ] as const) {
-    if ((!page || flag === "abstract") && declaration.flags[flag]) {
-      flags.push(flag);
-    }
-  }
+  ] as const;
+  const flags: string[] = names.filter(
+    (flag) => (!page || flag === "abstract") && declaration.flags[flag],
+  );
   if (isDeprecated(declaration)) flags.push("deprecated");
   return flags.flatMap((flag) => [" ", h("span.badge", flag)]);
 }
@@ -217,9 +215,16 @@ interface SearchEntry {
 const meta = (key: string, value: string): Result =>
   h("meta", { name: key, content: value });
 
+function listOf<Item>(items: Item[], render: (item: Item) => Result): Result {
+  return h(
+    "ul",
+    items.map((item) => render(item)),
+  );
+}
+
 const linkItem = (
   href: string | undefined,
-  label: string,
+  label: Child,
   current?: string,
 ): Result => h("li", h("a", { href, "aria-current": current }, label));
 
@@ -595,10 +600,9 @@ class HtmlWriter {
     const home = this.url(this.router.pages[0].url);
     const drawer = { type: "button", popovertarget: "Site-Navigation" };
     const search = h(
-      "button",
+      "button.search-button",
       {
         type: "button",
-        class: "search-button",
         command: "show-modal",
         commandfor: "Search-Dialog",
         "aria-keyshortcuts": "Control+K Meta+K",
@@ -631,7 +635,7 @@ class HtmlWriter {
         this.browseLink,
       );
     const main = h("main#Main-Content", { tabindex: "-1" }, overview, content);
-    // Restore the sidebar before the first frame, which page transitions show.
+    // Restore the sidebar before the first frame.
     const layout = h(
       "div.layout",
       nav,
@@ -647,11 +651,7 @@ class HtmlWriter {
       autocomplete: "off",
       autofocus: true,
     });
-    const form = h(
-      "form",
-      { method: "dialog" },
-      h("button", { type: "submit" }, "Close"),
-    );
+    const form = h("form", { method: "dialog" }, h("button", "Close"));
     const dialog = h(
       "dialog#Search-Dialog",
       { closedby: "any", "aria-label": "Search" },
@@ -701,27 +701,21 @@ class HtmlWriter {
             ? "true"
             : undefined;
       const categories = router.categoryPages(member);
-      const link =
-        href === undefined
-          ? member.name
-          : h(
-              "a",
-              {
-                href,
-                "data-k": kindNames[member.kind][0],
-                "aria-current": active,
-                class: isDeprecated(member) ? "deprecated" : undefined,
-              },
-              member.name,
-            );
+      const kind = kindNames[member.kind];
+      const props = {
+        href,
+        "data-k": kind[0],
+        "data-kind": kind,
+        "aria-current": active,
+        class: isDeprecated(member) ? "deprecated" : undefined,
+      };
+      const children = categories?.map(({ url, section }) =>
+        item(url, section!.title),
+      );
       return h(
         "li",
-        link,
-        categories &&
-          h(
-            "ul",
-            categories.map(({ url, section }) => item(url, section!.title)),
-          ),
+        href === undefined ? member.name : h("a", props, member.name),
+        children && h("ul", children),
       );
     };
     const pages: Result[] = [];
@@ -737,10 +731,7 @@ class HtmlWriter {
       pages.length > 0 ? h("ul", pages) : undefined,
       sections(topLevel(this.project)).flatMap(({ title, members }) => [
         h("h2", title),
-        h(
-          "ul",
-          members.map((member) => entry(member)),
-        ),
+        listOf(members, entry),
       ]),
     );
   }
@@ -779,13 +770,9 @@ class HtmlWriter {
           return [];
         }
         const href = this.memberUrl(member);
-        const props = {
-          href,
-          class: member.flags.protected ? "protected" : undefined,
-        };
         return href === undefined
           ? []
-          : [h("li", h("a", props, breakable(member.name)))];
+          : [linkItem(href, breakable(member.name))];
       });
       return links.length > 0 ? [h("h3", title), h("ul", links)] : [];
     });
@@ -866,22 +853,10 @@ class HtmlWriter {
         "li",
         { id: id === undefined || layoutIds.has(id) ? undefined : id },
         h("a", { href: this.memberUrl(declaration) }, declaration.name),
-        children
-          ? h(
-              "ul",
-              children.map((child) => branch(child)),
-            )
-          : undefined,
+        children ? listOf(children, branch) : undefined,
       );
     };
-    return h(
-      "article",
-      h("h1", "Hierarchy"),
-      h(
-        "ul",
-        roots.map((root) => branch(root)),
-      ),
-    );
+    return h("article", h("h1", "Hierarchy"), listOf(roots, branch));
   }
 
   /**
