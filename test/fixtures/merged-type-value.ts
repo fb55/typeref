@@ -24,3 +24,5 @@ export { merged as alias, Kind as Alias };
 /** See {@link alias.x} and {@link self.merged.x}. */
 export type AliasLinked = number;
 export type SelfKind = self.Kind;
+export type Box = { value: string };
+export declare const Box: { value: number };

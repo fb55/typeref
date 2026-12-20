@@ -323,6 +323,7 @@ describe("renderHtml", () => {
         ["merged", "functions/merged.html"],
         ["merged.x", "variables/merged.x.html"],
         ["Alias", "variables/Kind.html"],
+        ["Box.value", "variables/Box.html#value"],
       ]),
     });
   });

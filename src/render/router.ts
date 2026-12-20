@@ -92,11 +92,11 @@ const mergedKinds: Kind[] = [
 
 /**
  * @param kind A declaration's kind.
- * @returns Its rank among merged declarations; members have none.
+ * @returns Its rank among merged declarations; other kinds rank last.
  */
 function mergedRank(kind: Kind): number {
   const index = mergedKinds.indexOf(kind);
-  return index === -1 ? Infinity : index;
+  return index === -1 ? mergedKinds.length : index;
 }
 
 /**
@@ -346,9 +346,6 @@ export class Router {
    */
   symbolIndex(): SymbolIndex {
     const symbols = new Map<string, string>();
-    // Of a type and a value with a name in one scope, the one typeref
-    // documented both as before it gave them pages of their own.
-    const merged = new Map<string, [Declaration, object]>();
     // References rank as what they refer to.
     const rank = (declaration: Declaration): number =>
       mergedRank(
@@ -357,35 +354,27 @@ export class Router {
           : declaration
         )?.kind ?? declaration.kind,
       );
-    const visit = (
-      declaration: Declaration,
-      prefix: string,
-      parent: object,
-    ): void => {
+    // `Class.member` is the static member, as in TypeDoc's references. Of a
+    // type and a value with a name, and their members, the one typeref
+    // documented both as before it gave them pages of their own.
+    const ordered = (declarations: Declaration[]): Declaration[] =>
+      declarations.toSorted(
+        (left, right) =>
+          Number(right.flags.static ?? false) -
+            Number(left.flags.static ?? false) || rank(left) - rank(right),
+      );
+    const visit = (declaration: Declaration, prefix: string): void => {
       const name = `${prefix}${declaration.name}`;
       const url = this.url(declaration);
-      const [other, otherParent] = merged.get(name) ?? [];
-      if (
-        url !== undefined &&
-        (other === undefined ||
-          (parent === otherParent && rank(declaration) < rank(other)))
-      ) {
-        symbols.set(name, url);
-        merged.set(name, [declaration, parent]);
-      }
-      // `Class.member` is the static member, as in TypeDoc's references.
+      if (url !== undefined && !symbols.has(name)) symbols.set(name, url);
       const children = [
         ...(declaration.children ?? []),
         ...objectMembers(declaration),
-      ].toSorted(
-        (left, right) =>
-          Number(right.flags.static ?? false) -
-          Number(left.flags.static ?? false),
-      );
-      for (const child of children) visit(child, `${name}.`, declaration);
+      ];
+      for (const child of ordered(children)) visit(child, `${name}.`);
     };
     for (const module of this.project.modules) {
-      for (const child of module.children ?? []) visit(child, "", module);
+      for (const child of ordered(module.children ?? [])) visit(child, "");
     }
     return { version: 1, symbols: Object.fromEntries(symbols) };
   }
