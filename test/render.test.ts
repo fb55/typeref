@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { Comment, Target } from "../src/model.ts";
+import type { Comment, Project, Target } from "../src/model.ts";
 import { loadProject } from "../src/project.ts";
 import { renderHtml } from "../src/render/html.ts";
 import { renderMarkdown } from "../src/render/markdown.ts";
@@ -208,6 +208,44 @@ describe("renderMarkdown of special cases", () => {
 });
 
 describe("renderHtml", () => {
+  it("shows the values of constants declared without types", async () => {
+    const project = {
+      name: "p",
+      modules: [
+        {
+          id: 1,
+          kind: "Module",
+          name: "p",
+          flags: {},
+          children: [
+            {
+              id: 2,
+              kind: "Variable",
+              name: "answer",
+              flags: { const: true },
+              defaultValue: "42",
+            },
+          ],
+        },
+      ],
+    } as const satisfies Project;
+    const files = await renderHtml(project);
+    expect(files.get("variables/answer.html")).toContain(
+      '<span class="n">answer</span> = <span class="l">42</span>',
+    );
+    expect(renderMarkdown(project).get("variables/answer.md")).toContain(
+      "const answer = 42;",
+    );
+  });
+
+  it("gives pages at the root a base URL that resolves to the site", async () => {
+    const files = await renderHtml(fixture(["classes"]));
+    expect([
+      files.get("index.html")!.includes('<body data-base="./">'),
+      files.get("classes/Base.html")!.includes('<body data-base="../">'),
+    ]).toStrictEqual([true, true]);
+  });
+
   it("keeps members' IDs apart from the layout's", async () => {
     const files = await renderHtml(fixture(["rendering"]));
     const page = files.get("interfaces/Layout.html")!;

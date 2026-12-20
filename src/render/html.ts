@@ -460,7 +460,8 @@ class HtmlWriter {
           .replaceAll(/\s+/gu, " ")
           .trim()
       : "";
-    const base = this.url("");
+    // Pages at the root have an empty URL to it.
+    const base = this.url("") || "./";
     return toHtml(
       {
         type: "root",
@@ -945,10 +946,15 @@ class HtmlWriter {
                 printer
                   .typeParameters(declaration.typeParameters, true)
                   .punctuation(" = ");
-              } else {
-                printer.punctuation(": ");
+                if (type) printer.type(type);
+              } else if (type) {
+                printer.punctuation(": ").type(type);
+              } else if (declaration.defaultValue !== undefined) {
+                printer.punctuation(" = ").tokens.push({
+                  kind: "literal",
+                  text: declaration.defaultValue,
+                });
               }
-              if (type) printer.type(type);
             },
             signature && this.anchors.reflections.get(signature),
           ),

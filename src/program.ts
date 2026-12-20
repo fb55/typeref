@@ -181,6 +181,11 @@ export class Program {
     if (!file) {
       const text = readFileSync(path, "utf8");
       const result = parseSync(path, text, { preserveParens: false });
+      // Oxc recovers from syntax errors by dropping what it cannot parse.
+      const error = result.errors.at(0);
+      if (error !== undefined) {
+        throw new Error(error.codeframe ?? `${path}: ${error.message}`);
+      }
       file = {
         path,
         text,

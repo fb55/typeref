@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Declaration files with syntax errors fail the build, naming the file and
+  line, instead of dropping what could not be parsed.
+- Constants declared without a type show their value: `const answer = 42`.
+- Root pages of sites served below a domain's root prefetch the pages they
+  link to and keep the navigation's scroll position, as other pages do.
+
 ## 0.3.1
 
 - Fixes for 0.3.0's anchors: a class or interface named `Main`, `Search` or
