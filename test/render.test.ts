@@ -505,6 +505,19 @@ export declare namespace merged { const x: number }`,
     );
   });
 
+  it("adds the project title only when the README has no visible h1", async () => {
+    for (const [readme, generated] of [
+      ["# Title", false],
+      ["<h1>Title</h1>", false],
+      ["<!-- <h1>Title</h1> -->", true],
+    ] as const) {
+      const files = await renderHtml({ name: "project", readme, modules: [] });
+      expect(files.get("index.html")!.includes("<h1>project</h1>")).toBe(
+        generated,
+      );
+    }
+  });
+
   it("links the API reference next to the README, with titles apart", async () => {
     const files = await renderHtml({ name: "p", readme: "# p", modules: [] });
     expect([

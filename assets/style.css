@@ -105,6 +105,7 @@ pre.multiline > code > span {
   padding-inline-start: 2ch;
   text-indent: -2ch;
 }
+
 pre.multiline > code > span:not(:first-child, :last-child) {
   padding-inline-start: 4ch;
 }
@@ -221,6 +222,7 @@ p {
   height: 2rem;
   border-radius: 0.55rem;
 }
+
 .version {
   color: var(--muted);
   font-weight: 400;
@@ -447,7 +449,7 @@ html:has(.toc) {
   font-size: 0.92em;
 }
 
-.toc a.protected:not(:hover) {
+.toc a.protected:not(:hover, [aria-current="true"]) {
   color: var(--muted);
 }
 
@@ -520,7 +522,7 @@ html:has(.toc) {
   height: 100dvh;
   max-height: none;
   margin: 0;
-  padding: 0.75rem 1.25rem 2rem;
+  padding: 0 1.25rem 2rem;
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 0;
@@ -534,10 +536,6 @@ html:has(.toc) {
 }
 
 /* Close stays in reach as the drawer scrolls, on a bar of its own. */
-.site {
-  padding-top: 0;
-}
-
 .site-bar {
   position: sticky;
   top: 0;
@@ -719,13 +717,8 @@ html:has(.toc) {
   .toc summary {
     margin-bottom: 0.5rem;
     padding: 0;
-    list-style: none;
     font-size: 0.8125rem;
     cursor: default;
-  }
-
-  .toc summary::-webkit-details-marker {
-    display: none;
   }
 
   .toc-list h3:first-child {
@@ -767,6 +760,7 @@ main h2 {
   font-size: 0.8125rem;
   font-weight: 650;
 }
+
 .kind,
 .results .result-kind {
   display: inline-block;
@@ -775,6 +769,7 @@ main h2 {
   color: var(--kind, var(--accent));
   background: color-mix(in srgb, currentColor 9%, transparent);
 }
+
 .type-parameters {
   color: var(--muted);
   font-weight: 400;
@@ -998,11 +993,13 @@ dl.index:not(:has(dd:not(:empty))) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: 0.65rem;
 }
+
 dl.index:not(:has(dd:not(:empty))) dt {
   grid-column: auto;
   margin: 0;
   min-width: 0;
 }
+
 dl.index:not(:has(dd:not(:empty))) dt a {
   display: flex;
   align-items: center;
@@ -1014,13 +1011,16 @@ dl.index:not(:has(dd:not(:empty))) dt a {
   gap: 0.75rem;
   height: 100%;
 }
+
 dl.index:not(:has(dd:not(:empty))) dt a:hover {
   background: var(--tint);
   border-color: var(--accent);
 }
+
 dl.index:not(:has(dd:not(:empty))) dt a::after {
   content: "→" / "";
 }
+
 dl.index dt code {
   overflow-wrap: anywhere;
 }
@@ -1158,6 +1158,14 @@ img {
 
 .search-bar form {
   margin: 0;
+}
+
+.search-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .results {
@@ -1536,6 +1544,7 @@ a {
   color: var(--muted);
   margin-bottom: 1.25rem;
 }
+
 .path ol {
   display: flex;
   flex-wrap: wrap;
@@ -1552,14 +1561,17 @@ a {
   content: "/" / "";
   margin-inline: 0.5em;
 }
+
 .path a {
   color: inherit;
   text-decoration: none;
 }
+
 .path a:hover {
   color: var(--accent);
   text-decoration: underline;
 }
+
 .overview {
   display: flex;
   align-items: center;
@@ -1568,11 +1580,13 @@ a {
   gap: 1rem;
   margin-bottom: 1.25rem;
 }
+
 .overview h1 {
   margin: 0;
   font-size: clamp(1.5rem, 6cqi, 2.25rem);
   letter-spacing: -0.04em;
 }
+
 .overview a {
   display: flex;
   gap: 0.6rem;
@@ -1585,14 +1599,17 @@ a {
   font-size: 0.9rem;
   font-weight: 600;
 }
+
 .overview a::after {
   content: "→" / "";
   font-size: 1.2em;
   line-height: 1;
 }
+
 .overview a:hover {
   text-decoration: underline;
 }
+
 .search-help {
   margin: 0;
   padding: 0.8rem 1rem;
@@ -1600,15 +1617,18 @@ a {
   background: var(--surface);
   font-size: 0.875rem;
 }
+
 @media (pointer: coarse), (height < 30rem) {
   .search-help {
     display: none;
   }
 }
+
 @media print {
   :root {
     color-scheme: light;
   }
+
   .top,
   .site,
   .toc,
@@ -1617,19 +1637,23 @@ a {
   .overview a {
     display: none;
   }
+
   body .layout {
     display: block;
     padding: 0;
   }
+
   .layout main,
   .layout .toc + main {
     margin: 0;
     container-type: normal;
   }
+
   pre:not(.signature) {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+
   h1,
   h2,
   h3,
@@ -1638,6 +1662,7 @@ a {
   dt {
     break-after: avoid;
   }
+
   pre,
   tr {
     break-inside: avoid;

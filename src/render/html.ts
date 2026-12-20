@@ -644,7 +644,8 @@ class HtmlWriter {
                     h("button", { type: "submit" }, "Close"),
                   ),
                 ),
-                h("ul.results", { "aria-live": "polite" }),
+                h("span.search-status", { role: "status" }),
+                h("ul.results"),
                 h(
                   "p.search-help#Search-Help",
                   "Search by name or Parent.member. Use ↑ ↓ to select and Enter to open.",

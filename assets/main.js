@@ -4,6 +4,7 @@ const { base } = document.body.dataset;
 const dialog = document.querySelector("#Search-Dialog");
 const input = dialog.querySelector("input");
 const results = dialog.querySelector(".results");
+const searchStatus = dialog.querySelector(".search-status");
 // Results on the current page only change the fragment.
 results.addEventListener("click", (event) => {
   if (event.target instanceof Element && event.target.closest("a")) {
@@ -29,11 +30,13 @@ async function search(query) {
       const item = document.createElement("li");
       item.textContent = "Search could not be loaded. Try again.";
       results.replaceChildren(item);
+      searchStatus.textContent = item.textContent;
       throw e;
     });
   const entries = await index;
-  const needle = query.trim().toLowerCase();
-  if (input.value.trim().toLowerCase() !== needle) return;
+  if (input.value !== query) return;
+  const term = query.trim();
+  const needle = term.toLowerCase();
   const matches = needle
     ? entries.flatMap((entry) => {
         // Members are found by their names, and as `Parent.member`.
@@ -48,14 +51,15 @@ async function search(query) {
             entry,
             rank:
               name === needle
-                ? 0
+                ? Number(entry.name !== term) * 2 +
+                  Number(entry.kind === "Property")
                 : full === needle || full.endsWith(`.${needle}`)
-                  ? 1
+                  ? 4
                   : name.startsWith(needle)
-                    ? 2
+                    ? 5
                     : full.startsWith(needle)
-                      ? 3
-                      : 4,
+                      ? 6
+                      : 7,
           },
         ];
       })
@@ -69,6 +73,7 @@ async function search(query) {
   if (needle && matches.length === 0) {
     const item = document.createElement("li");
     item.textContent = "No results";
+    searchStatus.textContent = item.textContent;
     results.replaceChildren(item);
     return;
   }
@@ -82,9 +87,9 @@ async function search(query) {
       if (entry.parent !== undefined) {
         const parent = document.createElement("span");
         parent.className = "result-parent";
-        parent.textContent = `${entry.parent}.`;
-        // Long qualified names break after their parent's name.
-        parent.append(document.createElement("wbr"));
+        for (const part of entry.parent.split(".")) {
+          parent.append(`${part}.`, document.createElement("wbr"));
+        }
         name.append(parent);
       }
       name.append(entry.name);
@@ -97,6 +102,9 @@ async function search(query) {
       return item;
     }),
   );
+  const count = results.childElementCount;
+  searchStatus.textContent =
+    count === 0 ? "" : count === 1 ? "1 result" : `${count} results`;
   results.scrollTop = 0;
 }
 
@@ -136,6 +144,7 @@ results.addEventListener("keydown", (/** @type {KeyboardEvent} */ event) => {
 });
 dialog.addEventListener("close", () => {
   input.value = "";
+  searchStatus.textContent = "";
   results.replaceChildren();
 });
 
@@ -270,16 +279,23 @@ if (contents instanceof HTMLDetailsElement) {
     if (wide.matches) event.preventDefault();
   });
   contents.addEventListener("toggle", () => {
-    if (contents.open && !wide.matches) syncCurrent(true);
+    if (contents.open && !wide.matches) syncCurrent();
   });
   // Above the page, it closes once a section is chosen, or on leaving it.
   contents.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const link = event.target.closest("a");
+    if (!link) return;
+    if (!wide.matches) contents.open = false;
+    // Following the same fragment again doesn't fire hashchange.
     if (
-      !wide.matches &&
-      event.target instanceof Element &&
-      event.target.closest("a")
+      link.hash === location.hash &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      !event.altKey
     ) {
-      contents.open = false;
+      setTimeout(followHash, 0);
     }
   });
   document.addEventListener("click", (event) => {
@@ -314,20 +330,24 @@ if (contents instanceof HTMLDetailsElement) {
 
 const tracksSections = CSS.supports("scroll-target-group: auto");
 
-/**
- * @param {boolean} preferHash Whether to prefer the linked section, even
- *   when there is too little page left to scroll it to the top.
- */
-function syncCurrent(preferHash) {
+// Undefined until the initial jump, null once the reader scrolls away.
+/** @type {number | null | undefined} */
+let linkedAt;
+
+function syncCurrent() {
+  const links = document.querySelectorAll(".toc a");
   const target =
-    preferHash && location.hash
-      ? document.querySelector(`.toc a[href="${CSS.escape(location.hash)}"]`)
+    linkedAt !== null && location.hash
+      ? [...links].find(
+          (link) =>
+            link instanceof HTMLAnchorElement && link.hash === location.hash,
+        )
       : null;
   const current =
     target ??
     (tracksSections ? document.querySelector(".toc a:target-current") : null);
   if (tracksSections) {
-    for (const link of document.querySelectorAll(".toc a")) {
+    for (const link of links) {
       link.setAttribute("aria-current", String(link === current));
     }
   }
@@ -341,25 +361,30 @@ function syncCurrent(preferHash) {
   }
 }
 
-if (tracksSections) {
-  // Fragment navigation can itself fire scrollend.
-  /** @type {number | undefined} */
-  let linkedAt;
-  const followHash = () => {
-    linkedAt = scrollY;
-    syncCurrent(true);
-  };
-  addEventListener("load", followHash);
-  addEventListener("hashchange", followHash);
-  document.addEventListener("scrollend", () => {
-    // The browser updates :target-current after scrolling ends.
-    setTimeout(() => {
-      if (scrollY !== linkedAt) {
-        linkedAt = undefined;
-        syncCurrent(false);
-      }
-    }, 0);
-  });
+function followHash() {
+  linkedAt = scrollY;
+  syncCurrent();
 }
+
+addEventListener("load", () => {
+  if (linkedAt !== null) followHash();
+});
+addEventListener("hashchange", followHash);
+document.addEventListener("scrollend", () => {
+  // The browser updates :target-current after scrolling ends. The initial
+  // fragment jump can finish before images have loaded.
+  setTimeout(() => {
+    if (linkedAt === undefined) {
+      const top = document
+        .querySelector(":target")
+        ?.getBoundingClientRect().top;
+      if (top !== undefined && top >= 0 && top < innerHeight) followHash();
+    }
+    if (scrollY !== linkedAt) {
+      linkedAt = null;
+      if (tracksSections) syncCurrent();
+    }
+  }, 0);
+});
 
 export {};
