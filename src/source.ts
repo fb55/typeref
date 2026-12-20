@@ -60,7 +60,11 @@ function afterComment(
 export class Sources {
   private readonly maps = new Map<string, TraceMap | undefined>();
   private readonly repositories = new Map<string, Repository | undefined>();
-  private readonly texts = new Map<string, SourceText | undefined>();
+  // By map, as maps can carry their own content for a source.
+  private readonly texts = new WeakMap<
+    TraceMap,
+    Map<number, SourceText | undefined>
+  >();
 
   /**
    * @param declarationFile The `.d.ts` file.
@@ -78,18 +82,21 @@ export class Sources {
   }
 
   /**
-   * @param path A source file.
-   * @param content Its content, if the declaration map has it.
-   * @returns Its text and line starts; `undefined` if it cannot be read.
+   * @param map A declaration map.
+   * @param index One of its sources.
+   * @returns The source's text, from the map or else the file, and where its
+   *   lines start; `undefined` if it cannot be read.
    */
-  private getText(
-    path: string,
-    content: string | null | undefined,
-  ): SourceText | undefined {
-    if (this.texts.has(path)) return this.texts.get(path);
-    let text = content ?? undefined;
+  private getText(map: TraceMap, index: number): SourceText | undefined {
+    let texts = this.texts.get(map);
+    if (texts === undefined) {
+      texts = new Map();
+      this.texts.set(map, texts);
+    }
+    if (texts.has(index)) return texts.get(index);
+    let text = map.sourcesContent?.[index] ?? undefined;
     try {
-      text ??= readFileSync(path, "utf8");
+      text ??= readFileSync(fileURLToPath(map.resolvedSources[index]), "utf8");
     } catch {
       // Unreadable sources leave the declaration's place.
     }
@@ -106,7 +113,7 @@ export class Sources {
               ),
             ],
           };
-    this.texts.set(path, source);
+    texts.set(index, source);
     return source;
   }
 
@@ -159,7 +166,7 @@ export class Sources {
           comment === undefined ? undefined : map.resolvedSources[comment[1]];
         if (comment !== undefined && source?.startsWith("file:") === true) {
           const path = fileURLToPath(source);
-          const text = this.getText(path, map.sourcesContent?.[comment[1]]);
+          const text = this.getText(map, comment[1]);
           const after =
             text === undefined
               ? undefined
