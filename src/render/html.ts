@@ -71,65 +71,82 @@ const assets = new URL("../../assets/", import.meta.url);
 
 /**
  * @param sources A declaration's sources.
+ * @param inline Show only the link beside a member name.
  * @returns Where the first one is, linked to its repository if possible.
  */
-function definedIn(sources: Source[] | undefined): Result | undefined {
-  if (sources === undefined || sources.length === 0) return undefined;
-  const [source] = sources;
-  const label = `${source.file}:${source.line}`;
-  return h(
-    "p.source",
-    "Defined in ",
-    source.url === undefined ? label : h("a", { href: source.url }, label),
-  );
-}
-
-/**
- * @param declaration A declaration.
- * @returns The header of its page: its kind, name and badges.
- */
-function pageHeading(declaration: Declaration): Result {
-  const badges = [
-    declaration.flags.abstract && "abstract",
-    isDeprecated(declaration) && "deprecated",
-  ].filter((badge) => typeof badge === "string");
-  return h(
-    "header.page-header",
-    h(
-      "p.kind",
-      { "data-kind": kindNames[declaration.kind] },
-      kindNames[declaration.kind],
-      badges.flatMap((badge) => [" ", h("span.badge", badge)]),
-    ),
-    h(
-      "h1",
-      declaration.name,
-      declaration.typeParameters !== undefined &&
-        declaration.typeParameters.length > 0
-        ? h(
-            "span.type-parameters",
-            `<${declaration.typeParameters.map((parameter) => parameter.name).join(", ")}>`,
-          )
-        : undefined,
-    ),
-  );
-}
-
-/**
- * @param sources A member's sources.
- * @returns A link to the first, for the member's heading row.
- */
-function sourceLink(sources: Source[] | undefined): Result | undefined {
-  if (sources === undefined || sources.length === 0) return undefined;
-  const [source] = sources;
-  const label = `${source.file}:${source.line}`;
-  return source.url === undefined
+function definedIn(
+  sources: Source[] | undefined,
+  inline = false,
+): Result | undefined {
+  const source = sources?.[0];
+  if (!source) return undefined;
+  const { file, line, url } = source;
+  const label = `${file}:${line}`;
+  if (!inline) {
+    return h(
+      "p.source",
+      "Defined in ",
+      url === undefined ? label : h("a", { href: url }, label),
+    );
+  }
+  return url === undefined
     ? h("span.source-link", label)
     : h(
         "a.source-link",
-        { href: source.url, "aria-label": `Source: ${label}` },
+        { href: url, "aria-label": `Source: ${label}` },
         label,
       );
+}
+
+function badges(declaration: Declaration, page = false): Child {
+  const flags: string[] = [];
+  for (const flag of [
+    "static",
+    "abstract",
+    "protected",
+    "readonly",
+    "optional",
+  ] as const) {
+    if ((!page || flag === "abstract") && declaration.flags[flag]) {
+      flags.push(flag);
+    }
+  }
+  if (isDeprecated(declaration)) flags.push("deprecated");
+  return flags.flatMap((flag) => [" ", h("span.badge", flag)]);
+}
+
+function pageHeading(
+  declaration: Declaration,
+  section?: Section,
+  href?: string,
+): Result {
+  const { name, typeParameters } = declaration;
+  const kind = kindNames[declaration.kind];
+  const extra = section
+    ? [" ", h("a", { href }, name)]
+    : badges(declaration, true);
+  const names = typeParameters?.map((parameter) => parameter.name).join(", ");
+  const params =
+    !section && names !== undefined && names !== ""
+      ? h("span.type-parameters", `<${names}>`)
+      : undefined;
+  return h(
+    "header.page-header",
+    h("p.kind", { "data-kind": kind }, kind, extra),
+    h("h1", section?.title ?? name, params),
+  );
+}
+
+function valueType(
+  printer: TypePrinter,
+  { type, defaultValue }: Declaration,
+): void {
+  if (type) printer.punctuation(": ").type(type);
+  else if (defaultValue !== undefined) {
+    printer
+      .punctuation(" = ")
+      .tokens.push({ kind: "literal", text: defaultValue });
+  }
 }
 
 /**
@@ -212,6 +229,12 @@ function overloads(member: Declaration): Signature[] {
         (value) => value !== undefined,
       )
     : signaturesOf(member);
+}
+
+function isClassOrInterface(
+  item: Declaration | undefined,
+): item is Declaration & { kind: "Class" | "Interface" } {
+  return item?.kind === "Class" || item?.kind === "Interface";
 }
 
 class HtmlWriter {
@@ -398,10 +421,6 @@ class HtmlWriter {
     return url === undefined ? undefined : this.url(url);
   }
 
-  private anchorOf(declaration: Declaration): string | undefined {
-    return this.router.url(declaration)?.split("#")[1];
-  }
-
   private markdownHeading(node: Heading, content: Child): Element {
     const id = this.anchors.slug(headingText(node.children));
     const label = toString(node, {
@@ -560,7 +579,7 @@ class HtmlWriter {
   }
 
   private layout(title: string, content: Result, page: Page): string {
-    const { project } = this;
+    const { name, version } = this.project;
     const current = page.declaration;
     const description = current
       ? toString(markdownTree(summaryOf(current), () => undefined))
@@ -569,7 +588,6 @@ class HtmlWriter {
       : "";
     // Pages at the root have an empty URL to it.
     const base = this.url("") || "./";
-    const { name, version } = project;
     const brand =
       version !== undefined && version !== ""
         ? [name, " ", h("span.version", version)]
@@ -577,9 +595,10 @@ class HtmlWriter {
     const home = this.url(this.router.pages[0].url);
     const drawer = { type: "button", popovertarget: "Site-Navigation" };
     const search = h(
-      "button.search-button",
+      "button",
       {
         type: "button",
+        class: "search-button",
         command: "show-modal",
         commandfor: "Search-Dialog",
         "aria-keyshortcuts": "Control+K Meta+K",
@@ -816,21 +835,17 @@ class HtmlWriter {
     const bases = new Set<Declaration>();
     const derived = new Map<Declaration, Declaration[]>();
     for (const { declaration, kind } of this.router.pages) {
-      if (
-        kind !== "declaration" ||
-        (declaration?.kind !== "Class" && declaration?.kind !== "Interface")
-      ) {
-        continue;
-      }
-      for (const type of [
+      if (kind !== "declaration" || !isClassOrInterface(declaration)) continue;
+      const parents = [
         ...(declaration.extends ?? []),
         ...(declaration.implements ?? []),
-      ]) {
+      ];
+      for (const type of parents) {
         if (type.type !== "reference" || type.target?.kind !== "declaration") {
           continue;
         }
         const base = this.router.get(type.target.id);
-        if (base?.kind !== "Class" && base?.kind !== "Interface") continue;
+        if (!isClassOrInterface(base)) continue;
         const children = derived.get(base) ?? [];
         if (!children.includes(declaration)) children.push(declaration);
         derived.set(base, children);
@@ -877,16 +892,7 @@ class HtmlWriter {
   private categoryPage(declaration: Declaration, section: Section): Result {
     return h(
       "article",
-      h(
-        "header.page-header",
-        h(
-          "p.kind",
-          { "data-kind": kindNames[declaration.kind] },
-          `${kindNames[declaration.kind]} `,
-          h("a", { href: this.memberUrl(declaration) }, declaration.name),
-        ),
-        h("h1", section.title),
-      ),
+      pageHeading(declaration, section, this.memberUrl(declaration)),
       this.text(section.description),
       this.members(section.members, 2),
     );
@@ -898,8 +904,9 @@ class HtmlWriter {
    * @returns An index of the section's members.
    */
   private sectionIndex(section: Section, url?: string): Result {
+    const { title } = section;
     const description =
-      this.indexSections.get(section.title)?.description ??
+      this.indexSections.get(title)?.description ??
       this.text(section.description);
     const entries = section.members.flatMap((member) => {
       const href = this.memberUrl(member);
@@ -935,38 +942,24 @@ class HtmlWriter {
         ),
       ];
     });
-    const id = url === undefined ? this.anchors.slug(section.title) : undefined;
-    const heading =
-      url === undefined
-        ? h("h2", { id }, section.title)
-        : this.memberSectionHeading(
-            section.title,
-            h("a", { href: this.url(url) }, section.title),
-            true,
-          );
-    if (id !== undefined && heading.type === "element") {
-      this.outline.push({ element: heading, label: section.title });
+    const heading = this.sectionHeading(title, url);
+    if (url === undefined) {
+      this.outline.push({ element: heading, label: title });
     }
     return h("section", heading, description, h("dl.index", entries));
   }
 
-  private memberSectionHeading(
-    title: string,
-    content: Child,
-    split = false,
-  ): Result {
+  private sectionHeading(title: string, url?: string): Element {
     const index = this.indexSections.get(title)?.id;
     const section = this.anchors.slug(title);
-    if (split && index !== undefined) {
-      this.sectionAnchors.set(title, index);
-      return h("h2", { id: index }, fragmentAlias(section), content);
+    const label =
+      url === undefined ? title : h("a", { href: this.url(url) }, title);
+    if (index === undefined) return h("h2", { id: section }, label);
+    if (url === undefined) {
+      return h("h2", { id: section }, fragmentAlias(index), label);
     }
-    return h(
-      "h2",
-      { id: section },
-      index === undefined ? undefined : fragmentAlias(index),
-      content,
-    );
+    this.sectionAnchors.set(title, index);
+    return h("h2", { id: index }, fragmentAlias(section), label);
   }
 
   private declarationPage(declaration: Declaration): Result {
@@ -988,38 +981,21 @@ class HtmlWriter {
       }
       case "Variable":
       case "TypeAlias": {
-        const { type } = declaration;
+        const { type, kind, flags, name, typeParameters } = declaration;
         const signature =
           type?.type === "function" ? type.signature : undefined;
+        const id = signature && this.anchors.reflections.get(signature);
+        const keyword =
+          kind === "TypeAlias" ? "type" : flags.const ? "const" : "let";
+        const code = this.code((printer) => {
+          printer.keyword(keyword).punctuation(" ").name(name);
+          if (kind === "TypeAlias") {
+            printer.typeParameters(typeParameters, true).punctuation(" = ");
+            if (type) printer.type(type);
+          } else valueType(printer, declaration);
+        }, id);
         parts.push(
-          this.code(
-            (printer) => {
-              printer
-                .keyword(
-                  declaration.kind === "Variable"
-                    ? declaration.flags.const
-                      ? "const"
-                      : "let"
-                    : "type",
-                )
-                .punctuation(" ")
-                .name(declaration.name);
-              if (declaration.kind === "TypeAlias") {
-                printer
-                  .typeParameters(declaration.typeParameters, true)
-                  .punctuation(" = ");
-                if (type) printer.type(type);
-              } else if (type) {
-                printer.punctuation(": ").type(type);
-              } else if (declaration.defaultValue !== undefined) {
-                printer.punctuation(" = ").tokens.push({
-                  kind: "literal",
-                  text: declaration.defaultValue,
-                });
-              }
-            },
-            signature && this.anchors.reflections.get(signature),
-          ),
+          code,
           definedIn(declaration.sources),
           this.text(declaration.comment?.summary),
           this.parameters(declaration.typeParameters, 2, true),
@@ -1095,7 +1071,7 @@ class HtmlWriter {
           : memberSections.map((section) =>
               h(
                 null,
-                this.memberSectionHeading(section.title, section.title),
+                this.sectionHeading(section.title),
                 this.indexSections.get(section.title)?.description,
                 this.members(section.members, 3),
               ),
@@ -1332,9 +1308,9 @@ class HtmlWriter {
   }
 
   private member(member: Declaration, level: number): Result {
-    const anchor = this.anchorOf(member);
+    const [home, anchor] = this.router.url(member)?.split("#") ?? [];
     // Members in several categories are documented in the first.
-    const home = this.router.url(member)?.split("#")[0];
+
     if (
       this.rendered.has(member) ||
       (home !== undefined && home !== this.page)
@@ -1345,10 +1321,6 @@ class HtmlWriter {
       );
     }
     this.rendered.add(member);
-    const flags = (
-      ["static", "abstract", "protected", "readonly", "optional"] as const
-    ).filter((flag) => member.flags[flag]);
-    if (isDeprecated(member)) flags.push("deprecated" as "static");
     // A member's only source is on its heading's row; overloads show theirs.
     let sources: Source[] | undefined;
     let body: Child;
@@ -1384,12 +1356,7 @@ class HtmlWriter {
             printer.modifiers(member.flags);
             printer.property(member.name);
             if (member.flags.optional) printer.punctuation("?");
-            if (member.type) printer.punctuation(": ").type(member.type);
-            else if (member.defaultValue !== undefined) {
-              printer
-                .punctuation(" = ")
-                .tokens.push({ kind: "literal", text: member.defaultValue });
-            }
+            valueType(printer, member);
           }),
           // Members of function types are described as functions.
           member.type?.type === "function"
@@ -1408,7 +1375,7 @@ class HtmlWriter {
       anchor === undefined
         ? breakable(member.name)
         : h("a.anchor", { href: `#${anchor}` }, breakable(member.name)),
-      flags.flatMap((flag) => [" ", h("span.badge", flag)]),
+      badges(member),
     );
     this.addAlias(heading, this.router.legacyAnchor(member));
     return h(
@@ -1417,7 +1384,7 @@ class HtmlWriter {
         class: isDeprecated(member) ? "member deprecated" : "member",
         tabindex: anchor === undefined ? undefined : "-1",
       },
-      h("div.member-header", heading, sourceLink(sources)),
+      h("div.member-header", heading, definedIn(sources, true)),
       body,
     );
   }
@@ -1425,22 +1392,18 @@ class HtmlWriter {
   private searchIndex(): SearchEntry[] {
     const entries: SearchEntry[] = [];
     const visit = (declaration: Declaration, parent?: Declaration): void => {
-      // Re-exports are found by their names, as what they re-export, and
-      // those of dependencies by their docs' URLs.
+      const { kind, type, name, target: id } = declaration;
+      // Dependency re-exports link directly to their external documentation.
       const external =
-        declaration.kind === "Reference" &&
-        declaration.type?.type === "reference" &&
-        declaration.type.target?.kind === "url"
-          ? declaration.type.target.url
+        kind === "Reference" && type?.type === "reference"
+          ? type.target
           : undefined;
-      const url = external ?? this.router.url(declaration);
-      const target =
-        declaration.target === undefined
-          ? declaration
-          : this.router.get(declaration.target);
+      const url =
+        external?.kind === "url" ? external.url : this.router.url(declaration);
+      const target = id === undefined ? declaration : this.router.get(id);
       if (url !== undefined && target && declaration.kind !== "Module") {
         const entry: SearchEntry = {
-          name: declaration.name,
+          name,
           kind: kindNames[target.kind],
           url,
         };
