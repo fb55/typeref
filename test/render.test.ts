@@ -326,6 +326,7 @@ describe("renderHtml", () => {
         ["Alias", "variables/Kind.html"],
         ["Box.value", "variables/Box.html#value"],
         ["N.x", "classes/N.x.html"],
+        ["P.x", "interfaces/P.html#x"],
         ["C.Tool", "classes/C.html#tool"],
       ]),
     });

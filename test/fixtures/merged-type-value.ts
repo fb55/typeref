@@ -38,3 +38,9 @@ export declare class C {
 export declare namespace C {
   type Tool = string;
 }
+export interface P {
+  x: string;
+}
+export declare namespace P {
+  const x: number;
+}

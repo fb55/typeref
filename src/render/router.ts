@@ -362,11 +362,21 @@ export class Router {
         if (group) group.push(declaration);
         else byName.set(declaration.name, [declaration]);
       }
-      return [...byName.values()].map((group) =>
-        group.toSorted(
-          (left, right) => staticFirst(left, right) || rank(left) - rank(right),
-        ),
-      );
+      // Declarations typeref documented as one, of kinds it merged, are
+      // ranked among themselves; members keep their places.
+      const unmerged = mergedRank("Property");
+      return [...byName.values()].map((group) => {
+        const slots = group.flatMap((declaration, index) =>
+          rank(declaration) < unmerged ? [index] : [],
+        );
+        const ranked = slots
+          .map((index) => group[index])
+          .toSorted((left, right) => rank(left) - rank(right));
+        for (const [position, index] of slots.entries()) {
+          group[index] = ranked[position];
+        }
+        return group;
+      });
     };
     const visit = (group: Declaration[], prefix: string): void => {
       const name = `${prefix}${group[0].name}`;
