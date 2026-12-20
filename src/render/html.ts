@@ -164,6 +164,12 @@ type Heading = Parameters<typeof defaultHandlers.heading>[1];
 type Element = ReturnType<typeof defaultHandlers.heading>;
 
 /**
+ * The layout's IDs. They have capitals and a hyphen, so no slug can take them;
+ * the hierarchy page leaves out names that would.
+ */
+const layoutIds = new Set(["Main-Content", "Search-Dialog", "Site-Navigation"]);
+
+/**
  * @param id A second ID for a heading.
  * @returns A native fragment target at the same location.
  */
@@ -487,8 +493,6 @@ class HtmlWriter {
             h(
               "body",
               { "data-base": base },
-              // The layout's IDs have capitals and a hyphen, so no slug and no
-              // name on the hierarchy page can take them.
               h("a.skip", { href: "#Main-Content" }, "Skip to content"),
               h(
                 "header.top",
@@ -790,9 +794,10 @@ class HtmlWriter {
       const first = !seen.has(declaration);
       seen.add(declaration);
       const children = first ? derived.get(declaration) : undefined;
+      const id = first ? this.router.qualifiedName(declaration) : undefined;
       return h(
         "li",
-        { id: first ? this.router.qualifiedName(declaration) : undefined },
+        { id: id === undefined || layoutIds.has(id) ? undefined : id },
         h("a", { href: this.memberUrl(declaration) }, declaration.name),
         children
           ? h(

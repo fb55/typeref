@@ -763,6 +763,13 @@ describe("TypeDoc HTML fragments", () => {
               flags: {},
               extends: [{ ...base, target: { kind: "declaration", id: 2 } }],
             },
+            {
+              id: 5,
+              kind: "Class",
+              name: "Search-Dialog",
+              flags: {},
+              extends: [{ ...base, target: { kind: "declaration", id: 2 } }],
+            },
           ],
         },
       ],
