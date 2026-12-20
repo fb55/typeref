@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
 - Fixes for 0.3.0's anchors: a class or interface named `Main`, `Search` or
   `Site` no longer breaks search, as the layout's own IDs are now

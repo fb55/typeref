@@ -1,6 +1,6 @@
 {
   "name": "typeref",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "TypeDoc alternative for TypeScript 7. Generate HTML or Markdown API docs from declaration files, or load them into Astro content collections.",
   "keywords": [
     "api",
