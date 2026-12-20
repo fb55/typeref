@@ -367,12 +367,16 @@ export class TypePrinter {
     return this;
   }
 
-  parameters(parameters: Parameter[]): this {
-    this.punctuation("(");
-    this.list(parameters, (parameter) => {
-      this.parameter(parameter);
-    });
-    return this.punctuation(")");
+  parameters(parameters: Parameter[], multiline = false): this {
+    this.punctuation(multiline ? "(\n" : "(");
+    this.list(
+      parameters,
+      (parameter) => {
+        this.parameter(parameter);
+      },
+      multiline ? ",\n" : ", ",
+    );
+    return this.punctuation(multiline ? "\n)" : ")");
   }
 
   /**
@@ -382,16 +386,18 @@ export class TypePrinter {
    * @param name The name to print, if not the signature's.
    * @param isInline Whether it is part of a type, which then shows the type
    *   parameters' constraints and defaults too.
+   * @param multiline Whether to put each parameter on its own line.
    * @returns The printer.
    */
   signature(
     signature: Signature,
     name: string = signature.name,
     isInline = false,
+    multiline = false,
   ): this {
     if (name) this.name(name);
     this.typeParameters(signature.typeParameters, isInline);
-    this.parameters(signature.parameters);
+    this.parameters(signature.parameters, multiline);
     if (signature.returns) this.punctuation(": ").type(signature.returns);
     return this;
   }

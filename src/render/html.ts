@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 
 import { toHtml } from "hast-util-to-html";
-import { h, s, type Child, type Result } from "hastscript";
+import { h, type Child, type Result } from "hastscript";
 import {
   defaultHandlers,
   toHast,
@@ -51,7 +51,7 @@ import {
   signaturesOf,
   summaryOf,
 } from "./shared.ts";
-import { tokens, type Token, type TypePrinter } from "./types.ts";
+import { plain, tokens, type Token, type TypePrinter } from "./types.ts";
 
 const languages = [
   "bash",
@@ -68,29 +68,6 @@ const languages = [
 ];
 
 const assets = new URL("../../assets/", import.meta.url);
-
-/**
- * @param path SVG path data.
- * @returns A decorative icon accompanying a visible label.
- */
-function icon(path: string): Result {
-  return s(
-    "svg",
-    {
-      viewBox: "0 0 24 24",
-      width: 18,
-      height: 18,
-      fill: "none",
-      stroke: "currentColor",
-      strokeWidth: 1.8,
-      strokeLinecap: "round",
-      strokeLinejoin: "round",
-      "aria-hidden": "true",
-    },
-    // oxlint-disable-next-line id-length -- SVG names the path data attribute d.
-    s("path", { d: path }),
-  );
-}
 
 /**
  * @param sources A declaration's sources.
@@ -190,7 +167,12 @@ type Element = ReturnType<typeof defaultHandlers.heading>;
  * The layout's IDs. They have capitals and a hyphen, so no slug can take them;
  * the hierarchy page leaves out names that would.
  */
-const layoutIds = new Set(["Main-Content", "Search-Dialog", "Site-Navigation"]);
+const layoutIds = new Set([
+  "Main-Content",
+  "Search-Dialog",
+  "Search-Help",
+  "Site-Navigation",
+]);
 
 /**
  * @param id A second ID for a heading.
@@ -216,7 +198,7 @@ class HtmlWriter {
   private page = "";
   private anchors!: PageAnchors;
   private readonly aliases: (() => void)[] = [];
-  private readonly outline: Result[] = [];
+  private readonly outline: { element: Element; label: string }[] = [];
   private readonly readmeHeadings: {
     element: Element;
     id: string;
@@ -273,6 +255,12 @@ class HtmlWriter {
             { class: "table", tabIndex: 0, role: "region", ariaLabel: "Table" },
             defaultHandlers.table(state, node),
           ),
+        html: (state, node) => {
+          if (this.inReadme && /<h1(?:\s|>)/iu.test(node.value)) {
+            this.hasReadmeTitle = true;
+          }
+          return defaultHandlers.html(state, node);
+        },
         // Headings get IDs, unique on their page, for the links to them.
         heading: (state, node) => this.markdownHeading(node, state.all(node)),
       } satisfies Partial<typeof defaultHandlers>,
@@ -375,16 +363,15 @@ class HtmlWriter {
 
   private markdownHeading(node: Heading, content: Child): Element {
     const id = this.anchors.slug(headingText(node.children));
-    const github = this.router.anchor(
-      this.page,
-      toString(node, { includeHtml: false, includeImageAlt: false }).trim(),
-    );
+    const label = toString(node, {
+      includeHtml: false,
+      includeImageAlt: false,
+    }).trim();
+    const github = this.router.anchor(this.page, label);
     const heading = h(`h${node.depth}`, { id }, content);
     if (this.inReadme && node.depth === 1) this.hasReadmeTitle = true;
-    if (this.inReadme && node.depth === 2) {
-      this.outline.push(
-        h("li", h("a", { href: `#${id}` }, headingText(node.children))),
-      );
+    if (this.inReadme && node.depth === 2 && label) {
+      this.outline.push({ element: heading, label });
     }
     if (github === id) return heading;
     if (this.inReadme) {
@@ -487,17 +474,33 @@ class HtmlWriter {
     );
   }
 
-  private code(print: (printer: TypePrinter) => void, id?: string): Result {
-    const list = tokens(print);
+  private code(
+    print: (printer: TypePrinter, multiline: boolean) => void,
+    id?: string,
+    parameterCount = 0,
+  ): Result {
+    if (parameterCount < 3) {
+      const list = tokens((printer) => print(printer, false));
+      if (parameterCount === 0 || plain(list).length <= 80) {
+        return h("pre.signature", { id }, h("code", this.tokens(list)));
+      }
+    }
+    const lines: (Result | string)[][] = [[]];
+    for (const part of this.tokens(tokens((printer) => print(printer, true)))) {
+      if (typeof part === "string") {
+        for (const [index, text] of part.split("\n").entries()) {
+          if (index > 0) lines.push([]);
+          lines.at(-1)!.push(text);
+        }
+      } else lines.at(-1)!.push(part);
+    }
     return h(
-      "pre.signature",
-      {
-        id,
-        class: list.some((token) => token.text.includes("\n"))
-          ? "multiline"
-          : undefined,
-      },
-      h("code", this.tokens(list)),
+      "pre.signature.multiline",
+      { id },
+      h(
+        "code",
+        lines.map((line) => h("span", line)),
+      ),
     );
   }
 
@@ -555,7 +558,6 @@ class HtmlWriter {
                 h(
                   "a.project",
                   { href: this.url(this.router.pages[0].url) },
-                  icon("M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14"),
                   project.name,
                   project.version !== undefined && project.version !== ""
                     ? [" ", h("span.version", project.version)]
@@ -570,7 +572,6 @@ class HtmlWriter {
                     commandfor: "Search-Dialog",
                     "aria-keyshortcuts": "Control+K Meta+K",
                   },
-                  icon("M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6"),
                   "Search ",
                   h("kbd", "Ctrl K"),
                 ),
@@ -610,12 +611,11 @@ class HtmlWriter {
                   page.kind === "readme"
                     ? h(
                         "div.overview",
-                        h(this.hasReadmeTitle ? "strong" : "h1", project.name),
+                        this.hasReadmeTitle ? undefined : h("h1", project.name),
                         h(
                           "a",
                           { href: this.url(this.router.indexUrl) },
-                          "Browse API ",
-                          icon("M4 12h16m-6-6 6 6-6 6"),
+                          "Browse API",
                         ),
                       )
                     : undefined,
@@ -631,6 +631,7 @@ class HtmlWriter {
                     type: "search",
                     placeholder: "Search the API",
                     "aria-label": "Search the API",
+                    "aria-describedby": "Search-Help",
                     autocomplete: "off",
                     autofocus: true,
                   }),
@@ -642,7 +643,7 @@ class HtmlWriter {
                 ),
                 h("ul.results", { "aria-live": "polite" }),
                 h(
-                  "p.search-help",
+                  "p.search-help#Search-Help",
                   "Search by name or Parent.member. Use ↑ ↓ to select and Enter to open.",
                 ),
               ),
@@ -705,7 +706,7 @@ class HtmlWriter {
                     "a",
                     {
                       href: url,
-                      "data-kind": kindNames[declaration.kind],
+                      "data-k": kindNames[declaration.kind][0],
                       // On the pages of its categories and members, it is
                       // the parent.
                       "aria-current":
@@ -724,12 +725,7 @@ class HtmlWriter {
                         ? "deprecated"
                         : undefined,
                     },
-                    h(
-                      "span.initial",
-                      { "aria-hidden": "true" },
-                      kindNames[declaration.kind][0],
-                    ),
-                    h("span", breakable(declaration.name)),
+                    declaration.name,
                   ),
               categories &&
                 h(
@@ -758,7 +754,13 @@ class HtmlWriter {
 
   private toc(page: Page): Result | undefined {
     if (page.kind !== "hierarchy" && this.outline.length > 1) {
-      return HtmlWriter.contents([h("ul", this.outline)]);
+      const links = this.outline.flatMap(({ element, label }) => {
+        const { id } = element.properties;
+        return typeof id === "string"
+          ? [h("li", h("a", { href: `#${id}` }, label))]
+          : [];
+      });
+      if (links.length > 1) return HtmlWriter.contents([h("ul", links)]);
     }
     const current = page.declaration;
     if (
@@ -801,7 +803,7 @@ class HtmlWriter {
               ),
             },
           ]
-        : sections(current.children ?? []);
+        : htmlSections(current.children ?? [], current.comment);
       if (list.every((section) => section.members.length === 0)) {
         return undefined;
       }
@@ -813,7 +815,17 @@ class HtmlWriter {
             const url = this.memberUrl(member);
             return url === undefined
               ? undefined
-              : h("li", h("a", { href: url }, breakable(member.name)));
+              : h(
+                  "li",
+                  h(
+                    "a",
+                    {
+                      href: url,
+                      class: member.flags.protected ? "protected" : undefined,
+                    },
+                    breakable(member.name),
+                  ),
+                );
           }),
         ),
       ]);
@@ -847,7 +859,7 @@ class HtmlWriter {
     // With one entry point, the index is the module's page.
     return h(
       null,
-      h("p.kind", "API reference"),
+      h("p.path", "API reference"),
       h("h1", project.name),
       project.modules.length === 1
         ? this.comment(project.modules[0], 2)
@@ -984,9 +996,6 @@ class HtmlWriter {
       ];
     });
     const id = url === undefined ? this.anchors.slug(section.title) : undefined;
-    if (id !== undefined) {
-      this.outline.push(h("li", h("a", { href: `#${id}` }, section.title)));
-    }
     const heading =
       url === undefined
         ? h("h2", { id }, section.title)
@@ -995,6 +1004,9 @@ class HtmlWriter {
             h("a", { href: this.url(url) }, section.title),
             true,
           );
+    if (id !== undefined && heading.type === "element") {
+      this.outline.push({ element: heading, label: section.title });
+    }
     return h("section", heading, description, h("dl.index", entries));
   }
 
@@ -1018,19 +1030,23 @@ class HtmlWriter {
   }
 
   private declarationPage(declaration: Declaration): Result {
-    const parent =
-      this.project.modules.length > 1
-        ? this.project.modules.find((module) =>
-            this.router.isWithin(declaration, module),
-          )
-        : undefined;
+    const trail = this.router
+      .ancestors(declaration)
+      .map((parent) =>
+        h("li", h("a", { href: this.memberUrl(parent) }, parent.name)),
+      );
     const parts: Child[] = [
       h(
-        "div.path",
-        h("a", { href: this.url(this.router.indexUrl) }, "API reference"),
-        parent
-          ? [" / ", h("a", { href: this.memberUrl(parent) }, parent.name)]
-          : undefined,
+        "nav.path",
+        { "aria-label": "Breadcrumb" },
+        h(
+          "ol",
+          h(
+            "li",
+            h("a", { href: this.url(this.router.indexUrl) }, "API reference"),
+          ),
+          ...trail,
+        ),
       ),
       pageHeading(declaration),
     ];
@@ -1328,30 +1344,21 @@ class HtmlWriter {
         : signature.name;
     return h(
       null,
-      this.code((printer) => {
-        if (prefix) printer.keyword(prefix).punctuation(" ");
-        printer.modifiers(declaration.flags);
-        if (declaration.kind === "Method") {
-          printer.property(name);
-          if (declaration.flags.optional) printer.punctuation("?");
-        } else if (name) {
-          printer.name(name);
-        }
-        // Give each argument its own line in longer parameter lists.
-        if (signature.parameters.length < 3) {
-          printer.signature(signature, "");
-          return;
-        }
-        printer.typeParameters(signature.typeParameters).punctuation("(");
-        for (const [index, parameter] of signature.parameters.entries()) {
-          if (index > 0) printer.punctuation(",");
-          printer.punctuation("\n  ").parameter(parameter);
-        }
-        printer.punctuation("\n)");
-        if (signature.returns) {
-          printer.punctuation(": ").type(signature.returns);
-        }
-      }),
+      this.code(
+        (printer, multiline) => {
+          if (prefix) printer.keyword(prefix).punctuation(" ");
+          printer.modifiers(declaration.flags);
+          if (declaration.kind === "Method") {
+            printer.property(name);
+            if (declaration.flags.optional) printer.punctuation("?");
+          } else if (name) {
+            printer.name(name);
+          }
+          printer.signature(signature, "", false, multiline);
+        },
+        undefined,
+        signature.parameters.length,
+      ),
       isSourceShown ? definedIn(signature.sources) : undefined,
       this.text(signature.comment?.summary),
       this.signatureDetails(signature, level, declaration),

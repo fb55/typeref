@@ -46,16 +46,25 @@ async function search(query) {
         return [
           {
             entry,
-            isPrefix: name.startsWith(needle) || full.startsWith(needle),
+            rank:
+              name === needle
+                ? 0
+                : full === needle
+                  ? 1
+                  : name.startsWith(needle)
+                    ? 2
+                    : full.startsWith(needle)
+                      ? 3
+                      : 4,
           },
         ];
       })
     : [];
-  // Names starting with the query first, then shorter names.
   matches.sort(
     (left, right) =>
-      Number(right.isPrefix) - Number(left.isPrefix) ||
-      left.entry.name.length - right.entry.name.length,
+      left.rank - right.rank ||
+      left.entry.name.length - right.entry.name.length ||
+      (left.entry.parent?.length ?? 0) - (right.entry.parent?.length ?? 0),
   );
   if (needle && matches.length === 0) {
     const item = document.createElement("li");

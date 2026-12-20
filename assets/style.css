@@ -16,7 +16,7 @@
   --green: light-dark(#136e50, #3fb950);
   --font: system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --header-height: 4rem;
+  --header-height: 3.5rem;
   --tint: color-mix(in srgb, var(--accent) 9%, var(--background));
   --max-width: 86rem;
 
@@ -98,6 +98,15 @@ pre.signature {
 pre.multiline {
   padding-inline-start: 1rem;
   text-indent: 0;
+}
+
+pre.multiline > code > span {
+  display: block;
+  padding-inline-start: 2ch;
+  text-indent: -2ch;
+}
+pre.multiline > code > span:not(:first-child, :last-child) {
+  padding-inline-start: 4ch;
 }
 
 /* Highlighting, with both themes' colors as custom properties. */
@@ -200,12 +209,14 @@ p {
   white-space: nowrap;
 }
 
-.project svg {
+.project::before {
+  content: "";
+  display: inline-block;
   vertical-align: middle;
   margin-inline-end: 0.65rem;
-  background: var(--accent);
-  color: var(--background);
-  padding: 0.325rem;
+  background: #00685f
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='none' stroke='white' stroke-width='1.8' stroke-linejoin='round' d='M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14'/></svg>")
+    center/1.35rem no-repeat;
   width: 2rem;
   height: 2rem;
   border-radius: 0.55rem;
@@ -254,6 +265,14 @@ p {
   align-items: center;
   gap: 0.5rem;
   margin-left: auto;
+}
+
+.search-button::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' d='M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6'/></svg>");
 }
 
 /* Where there is room, search looks like the field it opens. */
@@ -393,11 +412,11 @@ html:has(.toc) {
 .site ul {
   border: 0;
 }
-.site a span:last-child {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.toc a.protected:not(:hover) {
+  color: var(--muted);
+  font-size: 0.92em;
 }
-.site > ul:first-of-type:not(:has([data-kind])) {
+.site > ul:first-of-type:not(:has([data-k])) {
   padding-bottom: 1rem;
   border-bottom: 1px solid var(--border-subtle);
   font-weight: 550;
@@ -408,6 +427,7 @@ html:has(.toc) {
   margin-top: 1.75rem;
 }
 .site a {
+  overflow-wrap: anywhere;
   display: flex;
   align-items: baseline;
   gap: 0.55rem;
@@ -416,7 +436,8 @@ html:has(.toc) {
   border-radius: 0.45rem;
   color: var(--muted);
 }
-.initial {
+.site a[data-k]::before {
+  content: attr(data-k) / "";
   flex: none;
   width: 1.45em;
   text-align: center;
@@ -529,10 +550,6 @@ html:has(.toc) {
   .site .close-button,
   .search-bar button {
     min-height: 2.5rem;
-  }
-
-  .results a {
-    padding-block: 0.55rem;
   }
 }
 
@@ -1158,6 +1175,13 @@ img {
   text-decoration: none;
 }
 
+@media (pointer: coarse) {
+  .results a {
+    min-height: 44px;
+    padding-block: 0.7rem;
+  }
+}
+
 /* Enter in the input opens the first result. */
 .results a:is(:hover, :focus-visible),
 #Search-Dialog:has(input:focus) .results li:first-child a {
@@ -1236,27 +1260,44 @@ img {
 }
 
 /* What a page documents, marked in the color its names have in code. */
+[data-k],
 [data-kind] {
   --kind: var(--accent);
 }
 
+[data-k="C"],
 [data-kind="Class"] {
   --kind: var(--name);
 }
 
-:is([data-kind="Interface"], [data-kind="Type Alias"]) {
+:is(
+  [data-k="I"],
+  [data-k="T"],
+  [data-kind="Interface"],
+  [data-kind="Type Alias"]
+) {
   --kind: var(--type);
 }
 
-:is([data-kind="Function"], [data-kind="Method"], [data-kind="Constructor"]) {
+:is(
+  [data-k="F"],
+  [data-kind="Function"],
+  [data-kind="Method"],
+  [data-kind="Constructor"]
+) {
   --kind: var(--parameter);
 }
 
-:is([data-kind="Variable"], [data-kind="Property"], [data-kind="Accessor"]) {
+:is(
+  [data-k="V"],
+  [data-kind="Variable"],
+  [data-kind="Property"],
+  [data-kind="Accessor"]
+) {
   --kind: var(--green);
 }
 
-:is([data-kind="Enumeration"], [data-kind="Enumeration Member"]) {
+:is([data-k="E"], [data-kind="Enumeration"], [data-kind="Enumeration Member"]) {
   --kind: var(--keyword);
 }
 
@@ -1489,6 +1530,17 @@ a {
   color: var(--muted);
   margin-bottom: 1.25rem;
 }
+.path ol {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.path li + li::before {
+  content: "/" / "";
+  margin-inline: 0.5em;
+}
 .path a {
   color: inherit;
   text-decoration: none;
@@ -1503,19 +1555,10 @@ a {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 1rem;
-  background:
-    linear-gradient(105deg, var(--tint) 30%, transparent 85%),
-    radial-gradient(
-        color-mix(in srgb, var(--accent) 22%, transparent) 1px,
-        transparent 1px
-      )
-      0 0/12px 12px,
-    var(--surface);
-  border-radius: 0.85rem;
-  padding: clamp(1rem, 4cqi, 2rem);
-  margin-bottom: 2rem;
+  margin-bottom: 1.25rem;
 }
-.overview :is(strong, h1) {
+.overview h1 {
+  margin: 0;
   font-size: clamp(1.5rem, 6cqi, 2.25rem);
   letter-spacing: -0.04em;
 }
@@ -1531,11 +1574,13 @@ a {
   font-size: 0.9rem;
   font-weight: 600;
 }
+.overview a::after {
+  content: "→" / "";
+  font-size: 1.2em;
+  line-height: 1;
+}
 .overview a:hover {
   text-decoration: underline;
-}
-.readme [align="center"] {
-  margin-inline: auto;
 }
 .search-help {
   margin: 0;
@@ -1557,7 +1602,7 @@ a {
   .site,
   .toc,
   .skip,
-  #Search-Dialog,
+  #Search-Dialog[open],
   .overview a {
     display: none;
   }
