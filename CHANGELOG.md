@@ -4,6 +4,11 @@
 
 - Constructors that TypeScript 6 leaves out of declaration maps, those after
   property initializers, link to their source rather than the `.d.ts` file.
+- The HTML theme is redesigned: kind badges and coloured kind initials,
+  multi-line signatures with hanging indents, breadcrumbs through namespaces,
+  and a contents outline for READMEs. URLs and anchors are unchanged.
+- Search ranks exact names first, finds `Parent.member` across modules, and
+  says how many results it shows.
 
 ## 0.4.0
 
