@@ -125,6 +125,11 @@ interface MemberGroup {
 interface Context {
   containers: Node[];
   typeParameters: string[];
+  /**
+   * Arguments for the type parameters of an inherited member's base,
+   * converted afresh for each use, as comments describe what they hold.
+   */
+  typeArguments?: ReadonlyMap<string, () => Type>;
 }
 
 interface FunctionLike {
@@ -166,6 +171,16 @@ function keyName(
     return `[${node.property.name}]`;
   }
   return `[${textOf(file, node)}]`;
+}
+
+/**
+ * @param node A declaration.
+ * @returns The type parameters it declares, if it can declare any.
+ */
+function typeParametersOf(node: Node): TSTypeParameterDeclaration | undefined {
+  return "typeParameters" in node
+    ? (node.typeParameters ?? undefined)
+    : undefined;
 }
 
 /**
@@ -688,13 +703,19 @@ class Converter {
       ? names
       : (names?.params.map((parameter) => parameter.name.name) ?? []);
     if (list.length === 0) return conversion();
-    return this.within(
-      {
-        containers: this.context.containers,
-        typeParameters: [...this.context.typeParameters, ...list],
-      },
-      conversion,
-    );
+    const context: Context = {
+      containers: this.context.containers,
+      typeParameters: [...this.context.typeParameters, ...list],
+    };
+    if (this.context.typeArguments) {
+      // Methods and nested types can declare their own parameter of the same name.
+      context.typeArguments = new Map(
+        [...this.context.typeArguments].filter(
+          ([name]) => !list.includes(name),
+        ),
+      );
+    }
+    return this.within(context, conversion);
   }
 
   /**
@@ -1094,7 +1115,12 @@ class Converter {
       if (clause.isExtends) (declaration.extends ??= []).push(type);
       else (declaration.implements ??= []).push(type);
       const bases = this.within(context, () =>
-        this.baseMembers(file, clause.expression, new Set()),
+        this.baseMembers(
+          file,
+          clause.expression,
+          new Set(),
+          clause.typeArguments,
+        ),
       );
       for (const base of bases) {
         // Bases reached through several clauses are inherited once.
@@ -1181,12 +1207,14 @@ class Converter {
    * @param file The file the clause is in.
    * @param node The clause's expression or type.
    * @param seen Declarations already visited, against cycles.
+   * @param typeArguments The arguments supplied to a base by the clause.
    * @returns The members, grouped by name.
    */
   private baseMembers(
     file: SourceFile,
     node: Node,
     seen: Set<Node>,
+    typeArguments?: TSTypeParameterInstantiation | null,
   ): MemberGroup[] {
     switch (node.type) {
       case "TSIntersectionType": {
@@ -1198,17 +1226,21 @@ class Converter {
         return [...groups.values()];
       }
       case "TSTypeReference": {
-        return this.baseMembers(file, node.typeName, seen);
+        return this.baseMembers(file, node.typeName, seen, node.typeArguments);
       }
       case "TSTypeQuery": {
         const symbol = this.resolveName(file, node.exprName, true);
-        return symbol ? this.symbolMembers(symbol, seen) : [];
+        return symbol
+          ? this.symbolMembers(symbol, seen, file, node.typeArguments)
+          : [];
       }
       case "Identifier":
       case "MemberExpression":
       case "TSQualifiedName": {
         const symbol = this.resolveName(file, node);
-        return symbol ? this.symbolMembers(symbol, seen) : [];
+        return symbol
+          ? this.symbolMembers(symbol, seen, file, typeArguments)
+          : [];
       }
       default: {
         return [];
@@ -1281,7 +1313,12 @@ class Converter {
     }
   }
 
-  private symbolMembers(symbol: Symbol, seen: Set<Node>): MemberGroup[] {
+  private symbolMembers(
+    symbol: Symbol,
+    seen: Set<Node>,
+    file: SourceFile,
+    typeArguments: TSTypeParameterInstantiation | null | undefined,
+  ): MemberGroup[] {
     if (symbol.kind === "module") {
       return this.program.exportNames(symbol.file).flatMap((name) => {
         const member = this.program.getExport(symbol.file, name);
@@ -1300,6 +1337,10 @@ class Converter {
     }
     if (symbol.kind !== "declaration" || seen.has(symbol.nodes[0])) return [];
     seen.add(symbol.nodes[0]);
+    const outer = this.context;
+    const argumentsInScope = typeArguments?.params.map(
+      (type) => () => this.within(outer, () => this.type(file, type)),
+    );
     const groups = new Map<string, MemberGroup>();
     const inherited: MemberGroup[] = [];
     const implemented: [MemberGroup, MemberGroup][] = [];
@@ -1321,13 +1362,30 @@ class Converter {
       ) {
         continue;
       }
+      const parameters = node.typeParameters?.params ?? [];
+      const substitutions = new Map<string, () => Type>();
       const context: Context = {
         containers: symbol.containers,
-        typeParameters:
-          node.typeParameters?.params.map((parameter) => parameter.name.name) ??
-          [],
+        typeParameters: parameters.map((parameter) => parameter.name.name),
+        typeArguments: substitutions,
       };
       this.within(context, () => {
+        for (const [index, parameter] of parameters.entries()) {
+          // Any of the merged declarations can give the default.
+          const fallback = symbol.nodes
+            .map(
+              (other) =>
+                typeParametersOf(other)?.params[index]?.default ?? undefined,
+            )
+            .find((type) => type !== undefined);
+          const argument =
+            argumentsInScope?.[index] ??
+            (fallback
+              ? () =>
+                  this.within(context, () => this.type(symbol.file, fallback))
+              : undefined);
+          if (argument) substitutions.set(parameter.name.name, argument);
+        }
         if (node.type === "ClassDeclaration") {
           groupMembers(
             groups,
@@ -1338,7 +1396,12 @@ class Converter {
           );
           if (node.superClass) {
             inherited.push(
-              ...this.baseMembers(symbol.file, node.superClass, seen),
+              ...this.baseMembers(
+                symbol.file,
+                node.superClass,
+                seen,
+                node.superTypeArguments,
+              ),
             );
           }
           // Implemented members only document those declared here.
@@ -1348,6 +1411,7 @@ class Converter {
               symbol.file,
               clause.expression,
               new Set(seen),
+              clause.typeArguments,
             )) {
               const own = groups.get(
                 memberKey(group.nodes[0], group.name, group.isStatic),
@@ -1366,7 +1430,12 @@ class Converter {
           for (const clause of node.extends) {
             inherited.push(
               ...instanceMembers(
-                this.baseMembers(symbol.file, clause.expression, seen),
+                this.baseMembers(
+                  symbol.file,
+                  clause.expression,
+                  seen,
+                  clause.typeArguments,
+                ),
               ),
             );
           }
@@ -1788,6 +1857,10 @@ class Converter {
         return { type: "literal", value: textOf(file, node) };
       }
       case "TSTypeReference": {
+        if (node.typeName.type === "Identifier") {
+          const argument = this.context.typeArguments?.get(node.typeName.name);
+          if (argument) return argument();
+        }
         const reference: Type = {
           type: "reference",
           name: textOf(file, node.typeName),
@@ -1870,9 +1943,8 @@ class Converter {
         return {
           type: "conditional",
           checkType: this.type(file, node.checkType),
-          extendsType: this.withTypeParameters(inferred, () =>
-            this.type(file, node.extendsType),
-          ),
+          // Names inferred are not in scope in the clause that infers them.
+          extendsType: this.type(file, node.extendsType),
           trueType: this.withTypeParameters(inferred, () =>
             this.type(file, node.trueType),
           ),
