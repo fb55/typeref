@@ -80,12 +80,16 @@ export class PageAnchors {
       this.signature(type.signature, "__type", path);
     }
     for (const signature of declaration.signatures ?? []) {
+      // Constructor signatures are named `new Class`, construct signatures
+      // `new`: methods can have either name.
       this.signature(
         signature,
-        signature.name.startsWith("new ") ||
-          (signature.name === "new" && declaration.kind !== "Method")
-          ? signature.name.slice(4) || declaration.name
-          : signature.name || declaration.name,
+        declaration.kind === "Constructor"
+          ? signature.name.slice("new ".length)
+          : (signature.name === "new" && declaration.kind !== "Method") ||
+              signature.name === ""
+            ? declaration.name
+            : signature.name,
         path,
       );
     }

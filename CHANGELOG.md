@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Fixes for 0.3.0's anchors: a class or interface named `Main`, `Search` or
+  `Site` no longer breaks search, as the layout's own IDs are now
+  `Main-Content`, `Search-Dialog` and `Site-Navigation`. README headings keep
+  the IDs GitHub gives them when another heading's TypeDoc anchor has the same
+  spelling, methods named like `"new value"` get TypeDoc's anchors, and members
+  moved to category pages keep typeref's old anchors in their parent's index.
+
 ## 0.3.0
 
 - Links into sites that TypeDoc built land on the section they pointed to,

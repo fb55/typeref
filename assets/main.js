@@ -1,7 +1,7 @@
 // Search, the `/` shortcut, and the table of contents' current section.
 const { base } = document.body.dataset;
 /** @type {HTMLDialogElement} */
-const dialog = document.querySelector("#Search");
+const dialog = document.querySelector("#Search-Dialog");
 const input = dialog.querySelector("input");
 const results = dialog.querySelector(".results");
 // Results on the current page only change the fragment.
@@ -214,7 +214,7 @@ function whenMatches(query, listener) {
 }
 
 // The navigation is a sidebar, or on narrow screens a drawer.
-const site = document.querySelector("#Site");
+const site = document.querySelector("#Site-Navigation");
 const narrow = matchMedia("(width < 60rem)");
 if (site instanceof HTMLElement) {
   /** Scrolls the navigation, not the page, to the current page's link. */
@@ -224,7 +224,7 @@ if (site instanceof HTMLElement) {
   };
   // The drawer is modal: the page behind it is inert while it is open.
   const page = document.querySelectorAll(
-    "body > :not(.layout, dialog), .layout > :not(#Site)",
+    "body > :not(.layout, dialog), .layout > :not(#Site-Navigation)",
   );
   // Before closing, so focus can return to the button that opened it.
   site.addEventListener("beforetoggle", (event) => {
