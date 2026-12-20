@@ -519,6 +519,20 @@ export declare namespace merged { const x: number }`,
     ]).toStrictEqual([true, "Overview | p", "API reference | p"]);
   });
 
+  it("links repeated README headings to their distinct anchors", async () => {
+    const files = await renderHtml({
+      name: "p",
+      readme: "## Usage\n\n## Usage",
+      modules: [],
+    });
+    const home = files.get("index.html")!;
+    const links = /<nav class="toc".*?<\/nav>/u.exec(home)?.[0];
+    expect(links).toContain('<a href="#usage">Usage</a>');
+    expect(links).toContain('<a href="#usage-1">Usage</a>');
+    expect(home).toContain('<h2 id="usage-1">Usage</h2>');
+    expect(files.get("modules.html")).not.toContain('class="toc"');
+  });
+
   it("gives the headings of READMEs IDs", async () => {
     const files = await renderHtml(loadProject(join(fixtures, "package")));
     expect(files.get("index.html")).toContain('<h1 id="pkg">pkg</h1>');
@@ -994,7 +1008,9 @@ describe("TypeDoc HTML fragments", () => {
         .includes('<a href="hierarchy.html" aria-current="page">Hierarchy</a>'),
       files
         .get("classes/classes.Base.html")!
-        .includes('<a href="../modules/classes.html" aria-current="true">'),
+        .includes(
+          '<a href="../modules/classes.html" data-kind="Module" aria-current="true"><span class="initial" aria-hidden="true">M</span><span>classes</span></a>',
+        ),
       search,
     ]).toStrictEqual([
       true,

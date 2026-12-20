@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 
 import { toHtml } from "hast-util-to-html";
-import { h, type Child, type Result } from "hastscript";
+import { h, s, type Child, type Result } from "hastscript";
 import {
   defaultHandlers,
   toHast,
@@ -68,6 +68,29 @@ const languages = [
 ];
 
 const assets = new URL("../../assets/", import.meta.url);
+
+/**
+ * @param path SVG path data.
+ * @returns A decorative icon accompanying a visible label.
+ */
+function icon(path: string): Result {
+  return s(
+    "svg",
+    {
+      viewBox: "0 0 24 24",
+      width: 18,
+      height: 18,
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: 1.8,
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      "aria-hidden": "true",
+    },
+    // oxlint-disable-next-line id-length -- SVG names the path data attribute d.
+    s("path", { d: path }),
+  );
+}
 
 /**
  * @param sources A declaration's sources.
@@ -193,6 +216,7 @@ class HtmlWriter {
   private page = "";
   private anchors!: PageAnchors;
   private readonly aliases: (() => void)[] = [];
+  private readonly outline: Result[] = [];
   private readonly readmeHeadings: {
     element: Element;
     id: string;
@@ -203,6 +227,7 @@ class HtmlWriter {
     { id: string; description: Child }
   >();
   private inReadme = false;
+  private hasReadmeTitle = false;
   private readonly hasReadme: boolean;
   private hasHierarchy = false;
   /** The members documented on the current page. */
@@ -265,6 +290,8 @@ class HtmlWriter {
       this.anchors = this.router.htmlAnchors.get(page)!;
       this.aliases.length = 0;
       this.readmeHeadings.length = 0;
+      this.outline.length = 0;
+      this.hasReadmeTitle = false;
       this.indexSections.clear();
       this.rendered.clear();
       this.sectionAnchors.clear();
@@ -353,6 +380,12 @@ class HtmlWriter {
       toString(node, { includeHtml: false, includeImageAlt: false }).trim(),
     );
     const heading = h(`h${node.depth}`, { id }, content);
+    if (this.inReadme && node.depth === 1) this.hasReadmeTitle = true;
+    if (this.inReadme && node.depth === 2) {
+      this.outline.push(
+        h("li", h("a", { href: `#${id}` }, headingText(node.children))),
+      );
+    }
     if (github === id) return heading;
     if (this.inReadme) {
       this.readmeHeadings.push({ element: heading, id, github });
@@ -455,7 +488,17 @@ class HtmlWriter {
   }
 
   private code(print: (printer: TypePrinter) => void, id?: string): Result {
-    return h("pre.signature", { id }, h("code", this.tokens(tokens(print))));
+    const list = tokens(print);
+    return h(
+      "pre.signature",
+      {
+        id,
+        class: list.some((token) => token.text.includes("\n"))
+          ? "multiline"
+          : undefined,
+      },
+      h("code", this.tokens(list)),
+    );
   }
 
   private layout(title: string, content: Result, page: Page): string {
@@ -487,6 +530,12 @@ class HtmlWriter {
                 content: "width=device-width, initial-scale=1",
               }),
               h("meta", { name: "color-scheme", content: "light dark" }),
+              // Authored Markdown can embed remote badges and other resources.
+              h("meta", {
+                httpEquiv: "Content-Security-Policy",
+                content:
+                  "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'",
+              }),
               h(
                 "title",
                 title === project.name ? title : `${title} | ${project.name}`,
@@ -512,6 +561,7 @@ class HtmlWriter {
                 h(
                   "a.project",
                   { href: this.url(this.router.pages[0].url) },
+                  icon("M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14"),
                   project.name,
                   project.version !== undefined && project.version !== ""
                     ? [" ", h("span.version", project.version)]
@@ -526,6 +576,7 @@ class HtmlWriter {
                     commandfor: "Search-Dialog",
                     "aria-keyshortcuts": "Control+K Meta+K",
                   },
+                  icon("M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6"),
                   "Search ",
                   h("kbd", "Ctrl K"),
                 ),
@@ -559,7 +610,23 @@ class HtmlWriter {
                 // Before the first frame, which page transitions show.
                 h("script", restoreNavigation),
                 this.toc(page),
-                h("main#Main-Content", { tabindex: "-1" }, content),
+                h(
+                  "main#Main-Content",
+                  { tabindex: "-1" },
+                  page.kind === "readme"
+                    ? h(
+                        "div.overview",
+                        h(this.hasReadmeTitle ? "strong" : "h1", project.name),
+                        h(
+                          "a",
+                          { href: this.url(this.router.indexUrl) },
+                          "Browse API ",
+                          icon("M4 12h16m-6-6 6 6-6 6"),
+                        ),
+                      )
+                    : undefined,
+                  content,
+                ),
               ),
               h(
                 "dialog#Search-Dialog",
@@ -580,6 +647,10 @@ class HtmlWriter {
                   ),
                 ),
                 h("ul.results", { "aria-live": "polite" }),
+                h(
+                  "p.search-help",
+                  "Search by name or Parent.member. Use ↑ ↓ to select and Enter to open.",
+                ),
               ),
             ),
           ),
@@ -640,6 +711,7 @@ class HtmlWriter {
                     "a",
                     {
                       href: url,
+                      "data-kind": kindNames[declaration.kind],
                       // On the pages of its categories and members, it is
                       // the parent.
                       "aria-current":
@@ -658,7 +730,12 @@ class HtmlWriter {
                         ? "deprecated"
                         : undefined,
                     },
-                    breakable(declaration.name),
+                    h(
+                      "span.initial",
+                      { "aria-hidden": "true" },
+                      kindNames[declaration.kind][0],
+                    ),
+                    h("span", breakable(declaration.name)),
                   ),
               categories &&
                 h(
@@ -686,6 +763,9 @@ class HtmlWriter {
   }
 
   private toc(page: Page): Result | undefined {
+    if (page.kind !== "hierarchy" && this.outline.length > 1) {
+      return HtmlWriter.contents([h("ul", this.outline)]);
+    }
     const current = page.declaration;
     if (
       !current ||
@@ -744,6 +824,10 @@ class HtmlWriter {
         ),
       ]);
     }
+    return HtmlWriter.contents(content);
+  }
+
+  private static contents(content: Result[]): Result {
     // Collapsed where the page is too narrow for it to have a column.
     return h(
       "nav.toc",
@@ -769,6 +853,7 @@ class HtmlWriter {
     // With one entry point, the index is the module's page.
     return h(
       null,
+      h("p.kind", "API reference"),
       h("h1", project.name),
       project.modules.length === 1
         ? this.comment(project.modules[0], 2)
@@ -904,9 +989,13 @@ class HtmlWriter {
         ),
       ];
     });
+    const id = url === undefined ? this.anchors.slug(section.title) : undefined;
+    if (id !== undefined) {
+      this.outline.push(h("li", h("a", { href: `#${id}` }, section.title)));
+    }
     const heading =
       url === undefined
-        ? h("h2", { id: this.anchors.slug(section.title) }, section.title)
+        ? h("h2", { id }, section.title)
         : this.memberSectionHeading(
             section.title,
             h("a", { href: this.url(url) }, section.title),
@@ -935,7 +1024,22 @@ class HtmlWriter {
   }
 
   private declarationPage(declaration: Declaration): Result {
-    const parts: Child[] = [pageHeading(declaration)];
+    const parent =
+      this.project.modules.length > 1
+        ? this.project.modules.find((module) =>
+            this.router.isWithin(declaration, module),
+          )
+        : undefined;
+    const parts: Child[] = [
+      h(
+        "div.path",
+        h("a", { href: this.url(this.router.indexUrl) }, "API reference"),
+        parent
+          ? [" / ", h("a", { href: this.memberUrl(parent) }, parent.name)]
+          : undefined,
+      ),
+      pageHeading(declaration),
+    ];
     switch (declaration.kind) {
       case "Function": {
         parts.push(
@@ -1236,9 +1340,22 @@ class HtmlWriter {
         if (declaration.kind === "Method") {
           printer.property(name);
           if (declaration.flags.optional) printer.punctuation("?");
+        } else if (name) {
+          printer.name(name);
+        }
+        // Give each argument its own line in longer parameter lists.
+        if (signature.parameters.length < 3) {
           printer.signature(signature, "");
-        } else {
-          printer.signature(signature, name);
+          return;
+        }
+        printer.typeParameters(signature.typeParameters).punctuation("(");
+        for (const [index, parameter] of signature.parameters.entries()) {
+          if (index > 0) printer.punctuation(",");
+          printer.punctuation("\n  ").parameter(parameter);
+        }
+        printer.punctuation("\n)");
+        if (signature.returns) {
+          printer.punctuation(": ").type(signature.returns);
         }
       }),
       isSourceShown ? definedIn(signature.sources) : undefined,

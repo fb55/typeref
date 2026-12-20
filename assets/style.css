@@ -1,22 +1,23 @@
 :root {
   color-scheme: light dark;
-  --text: light-dark(#1f2328, #e6edf3);
-  --muted: light-dark(#59636e, #9198a1);
-  --background: light-dark(#fff, #0d1117);
-  --surface: light-dark(#f6f8fa, #151b23);
+  --text: light-dark(#182439, #e7edf6);
+  --muted: light-dark(#52627a, #a7b5ca);
+  --background: light-dark(#fff, #101722);
+  --surface: light-dark(#f3f6fa, #192333);
   /* Controls' edges; dividers and code boxes use the subtler one. */
-  --border: light-dark(#d1d9e0, #3d444d);
-  --border-subtle: light-dark(#e1e6eb, #262c36);
-  --accent: light-dark(#0969da, #4493f8);
-  --keyword: light-dark(#cf222e, #ff7b72);
-  --type: light-dark(#0550ae, #79c0ff);
-  --name: light-dark(#8250df, #d2a8ff);
+  --border: light-dark(#c9d4e1, #42526a);
+  --border-subtle: light-dark(#e0e6ef, #2c394c);
+  --accent: light-dark(#006c65, #5ee4cc);
+  --keyword: light-dark(#b51b56, #ff7b72);
+  --type: light-dark(#124fa1, #79c0ff);
+  --name: light-dark(#6941b8, #d2a8ff);
   --literal: light-dark(#0a3069, #a5d6ff);
-  --parameter: light-dark(#953800, #ffa657);
-  --green: light-dark(#1a7f37, #3fb950);
+  --parameter: light-dark(#96400b, #ffa657);
+  --green: light-dark(#136e50, #3fb950);
   --font: system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --header-height: 3.25rem;
+  --header-height: 4rem;
+  --tint: color-mix(in srgb, var(--accent) 9%, var(--background));
   --max-width: 86rem;
 
   accent-color: var(--accent);
@@ -86,10 +87,17 @@ pre:not(.signature) {
 
 /* Signatures wrap, continuing lines indented under their start. */
 pre.signature {
+  border-inline-start: 3px solid var(--accent);
+  line-height: 1.7;
   overflow-wrap: break-word;
   white-space: pre-wrap;
   padding-inline-start: calc(1rem + 2ch);
   text-indent: -2ch;
+}
+
+pre.multiline {
+  padding-inline-start: 1rem;
+  text-indent: 0;
 }
 
 /* Highlighting, with both themes' colors as custom properties. */
@@ -181,6 +189,8 @@ p {
 }
 
 .project {
+  font-size: 1.2rem;
+  letter-spacing: -0.025em;
   min-width: 0;
   overflow: hidden;
   color: var(--text);
@@ -190,6 +200,16 @@ p {
   white-space: nowrap;
 }
 
+.project svg {
+  vertical-align: middle;
+  margin-inline-end: 0.65rem;
+  background: var(--accent);
+  color: var(--background);
+  padding: 0.325rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.55rem;
+}
 .version {
   color: var(--muted);
   font-weight: 400;
@@ -230,22 +250,22 @@ p {
 }
 
 .search-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   margin-left: auto;
 }
 
 /* Where there is room, search looks like the field it opens. */
 @media (width >= 40rem) {
   .search-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: space-between;
-    min-width: 12rem;
+    min-width: 17rem;
     color: var(--muted);
   }
 }
 
 .search-button kbd {
-  margin-left: 0.25rem;
+  margin-left: auto;
   color: var(--muted);
 }
 
@@ -370,14 +390,49 @@ html:has(.toc) {
   outline-offset: -2px;
 }
 
-.site a[aria-current="page"] {
-  border-inline-start-color: var(--accent);
-  color: var(--accent);
-  font-weight: 600;
+.site ul {
+  border: 0;
+}
+.site a span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.site > ul:first-of-type:not(:has([data-kind])) {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+  font-weight: 550;
 }
 
-/* A class, on the pages of its categories. */
-.site a[aria-current="true"] {
+.site h2 {
+  padding-inline: 0.625rem;
+  margin-top: 1.75rem;
+}
+.site a {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  padding: 0.44rem 0.625rem;
+  border: 0;
+  border-radius: 0.45rem;
+  color: var(--muted);
+}
+.initial {
+  flex: none;
+  width: 1.45em;
+  text-align: center;
+  font: 600 0.75rem/1.45 var(--mono);
+
+  border-radius: 0.35em;
+  color: var(--kind);
+  background: color-mix(in srgb, var(--kind) 8%, var(--background));
+}
+.site a:hover,
+.toc a:hover {
+  background: var(--surface);
+}
+.site a[aria-current] {
+  background: var(--tint);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -537,16 +592,23 @@ html:has(.toc) {
     display: block;
     position: sticky;
     inset: auto;
-    top: calc(var(--header-height) + 1.5rem);
+    top: var(--header-height);
     align-self: start;
     width: auto;
-    height: auto;
-    max-height: calc(100dvh - var(--header-height) - 3rem);
-    padding: 0;
-    border: 0;
-    background: none;
+    height: calc(100dvh - var(--header-height));
+    --edge: max(1rem, (100vw - var(--max-width)) / 2 + 1rem);
+    margin: -1.5rem 0 0 calc(-1 * var(--edge));
+    padding: 1.5rem 1rem 1.5rem var(--edge);
+    border-inline-end: 1px solid var(--border-subtle);
+    background: color-mix(in srgb, var(--surface) 70%, var(--background));
     color: inherit;
     scrollbar-width: thin;
+  }
+}
+
+@media (60rem <= width < 80rem) {
+  .layout:has(.toc) .site {
+    margin-top: 0;
   }
 }
 
@@ -598,7 +660,7 @@ html:has(.toc) {
   .layout,
   .layout:has(> .toc) {
     grid-template-areas: "site main toc";
-    grid-template-columns: 15rem minmax(0, 1fr) 13rem;
+    grid-template-columns: 16rem minmax(0, 1fr) 14rem;
     padding-top: 1.5rem;
   }
 
@@ -654,7 +716,8 @@ html:has(.toc) {
 
 h1 {
   margin: 0;
-  font-size: clamp(1.5rem, 1rem + 2.5vw, 2rem);
+  font-size: clamp(1.8rem, 1.25rem + 2vw, 2.5rem);
+  letter-spacing: -0.04em;
 }
 
 main h2 {
@@ -662,6 +725,7 @@ main h2 {
   padding-bottom: 0.3rem;
   border-bottom: 1px solid var(--border-subtle);
   font-size: 1.5rem;
+  letter-spacing: -0.025em;
 }
 
 .page-header {
@@ -669,11 +733,18 @@ main h2 {
 }
 
 .kind {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.875rem;
+  margin: 0 0 0.45rem;
+  font-size: 0.8125rem;
+  font-weight: 650;
 }
-
+.kind,
+.results .result-kind {
+  display: inline-block;
+  border-radius: 0.4rem;
+  padding: 0.15rem 0.55rem;
+  color: var(--kind, var(--accent));
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
 .type-parameters {
   color: var(--muted);
   font-weight: 400;
@@ -781,8 +852,9 @@ dt.deprecated a {
   padding: 0;
   border: 0;
   font-family: var(--font);
-  font-size: 0.95rem;
-  font-weight: 600;
+  font-size: 1.05rem;
+  letter-spacing: -0.015em;
+  font-weight: 650;
 }
 
 .detail-title + p {
@@ -791,6 +863,8 @@ dt.deprecated a {
 
 /* Parameters: each over its description, as types can be long. */
 dl.parameters {
+  border-inline-start: 2px solid var(--border-subtle);
+  padding-inline-start: 1rem;
   margin: 0.5rem 0;
 }
 
@@ -810,7 +884,7 @@ dl.parameters dt:first-child {
 }
 
 .returns-description {
-  margin: 0.2rem 0 0 1rem;
+  margin: 0.2rem 0 0;
 }
 
 .returns-description > :first-child {
@@ -834,7 +908,7 @@ dl.parameters dt > code > :first-child {
 }
 
 dl.parameters dd {
-  margin: 0.2rem 0 0 1rem;
+  margin: 0.2rem 0 0;
 }
 
 dd:empty {
@@ -889,6 +963,38 @@ dl.index dd {
   }
 }
 
+/* Without summaries, let the linked names use the full row. */
+dl.index:not(:has(dd:not(:empty))) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 0.65rem;
+}
+dl.index:not(:has(dd:not(:empty))) dt {
+  grid-column: auto;
+  margin: 0;
+  min-width: 0;
+}
+dl.index:not(:has(dd:not(:empty))) dt a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  text-decoration: none;
+  gap: 0.75rem;
+  height: 100%;
+}
+dl.index:not(:has(dd:not(:empty))) dt a:hover {
+  background: var(--tint);
+  border-color: var(--accent);
+}
+dl.index:not(:has(dd:not(:empty))) dt a::after {
+  content: "→" / "";
+}
+dl.index dt code {
+  overflow-wrap: anywhere;
+}
+
 /* A module's README, after its index. */
 section.readme {
   margin-top: 3rem;
@@ -898,6 +1004,7 @@ section.readme {
 
 section.readme h1 {
   font-size: 1.5rem;
+  letter-spacing: -0.025em;
 }
 
 hr {
@@ -1060,14 +1167,13 @@ img {
 /* Qualified names wrap within narrow dialogs, after their dots. */
 .results a > :first-child {
   min-width: 0;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .results .result-kind {
   flex-shrink: 0;
   margin-left: auto;
   white-space: nowrap;
-  color: var(--muted);
   font-size: 0.8rem;
 }
 
@@ -1125,20 +1231,6 @@ img {
   }
 }
 
-/* A thread of the syntax colors along the top. */
-.top::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  block-size: 2px;
-  background: linear-gradient(
-    90deg,
-    var(--accent),
-    var(--name) 55%,
-    light-dark(#fb8f44, #ffa657)
-  );
-}
-
 ::selection {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
@@ -1168,24 +1260,14 @@ img {
   --kind: var(--keyword);
 }
 
-.kind[data-kind]::before,
-.result-kind[data-kind]::before {
-  content: "";
-  display: inline-block;
-  inline-size: 0.5em;
-  block-size: 0.5em;
-  margin-inline-end: 0.4em;
-  border-radius: 50%;
-  background: var(--kind);
-  vertical-align: 0.1em;
-}
-
 /* Arriving at a member, it glows briefly, a little wider than its text. */
-.member:has(
-  > .member-header > .member-name:target,
-  > .member-header > .member-name > .fragment-alias:target
-) {
-  animation: arrive 2s ease-out;
+@media screen and (prefers-reduced-motion: no-preference) {
+  .member:has(
+    > .member-header > .member-name:target,
+    > .member-header > .member-name > .fragment-alias:target
+  ) {
+    animation: arrive 2s ease-out;
+  }
 }
 
 /* Its glow lands clear of the sticky bars above it. */
@@ -1399,5 +1481,116 @@ a {
 @media (width >= 80rem) {
   .toc summary::before {
     display: none;
+  }
+}
+
+.path {
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin-bottom: 1.25rem;
+}
+.path a {
+  color: inherit;
+  text-decoration: none;
+}
+.path a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  background:
+    linear-gradient(105deg, var(--tint) 30%, transparent 85%),
+    radial-gradient(
+        color-mix(in srgb, var(--accent) 22%, transparent) 1px,
+        transparent 1px
+      )
+      0 0/12px 12px,
+    var(--surface);
+  border-radius: 0.85rem;
+  padding: clamp(1rem, 4cqi, 2rem);
+  margin-bottom: 2rem;
+}
+.overview :is(strong, h1) {
+  font-size: clamp(1.5rem, 6cqi, 2.25rem);
+  letter-spacing: -0.04em;
+}
+.overview a {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  background: var(--accent);
+  color: var(--background);
+  border-radius: 0.5rem;
+  padding: 0.65rem 1rem;
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.overview a:hover {
+  text-decoration: underline;
+}
+.readme [align="center"] a:has(img[hidden]) {
+  display: inline-block;
+  background: var(--surface);
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.35rem;
+  font-size: 0.875rem;
+}
+.readme [align="center"] {
+  margin-inline: auto;
+}
+.search-help {
+  margin: 0;
+  padding: 0.8rem 1rem;
+  color: var(--muted);
+  background: var(--surface);
+  font-size: 0.875rem;
+}
+@media (pointer: coarse), (height < 30rem) {
+  .search-help {
+    display: none;
+  }
+}
+@media print {
+  :root {
+    color-scheme: light;
+  }
+  .top,
+  .site,
+  .toc,
+  .skip,
+  #Search-Dialog,
+  .overview a {
+    display: none;
+  }
+  body .layout {
+    display: block;
+    padding: 0;
+  }
+  .layout main,
+  .layout .toc + main {
+    margin: 0;
+    container-type: normal;
+  }
+  pre:not(.signature) {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  .member-header,
+  dt {
+    break-after: avoid;
+  }
+  pre,
+  tr {
+    break-inside: avoid;
   }
 }
