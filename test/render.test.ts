@@ -1114,7 +1114,7 @@ describe("TypeDoc HTML fragments", () => {
     const lines = code
       .split("<span>")
       .slice(1)
-      .map((line) => line.replaceAll(/<[^>]+>/gu, ""));
+      .map((line) => line.split(/<[^>]+>/u).join(""));
     expect(lines).toStrictEqual([
       "run(",
       "first,",
