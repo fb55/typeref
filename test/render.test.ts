@@ -1,7 +1,8 @@
 import { join } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, inject, it } from "vitest";
 
+import { convert } from "../src/convert.ts";
 import type { Comment, Target } from "../src/model.ts";
 import { loadProject } from "../src/project.ts";
 import { renderHtml } from "../src/render/html.ts";
@@ -217,6 +218,61 @@ describe("renderHtml", () => {
     expect(files.get("classes/Events.html")).toContain(
       '<p class="relation">Also has the members of <code><a class="n" href="https://nodejs.org/api/events.html#class-eventemitter">EventEmitter</a></code>, documented by Node.js.</p>',
     );
+  });
+
+  it.each([
+    [
+      "function",
+      ["functions/export_.html"],
+      [["index.html", "functions/export_.html"]],
+    ],
+    [
+      "class",
+      ["classes/export_.html"],
+      [["index.html", "classes/export_.html"]],
+    ],
+    [
+      "interface",
+      ["interfaces/export_.html"],
+      [["index.html", "interfaces/export_.html"]],
+    ],
+    [
+      "namespace",
+      [
+        "functions/export_.f.html",
+        "interfaces/T.html",
+        "modules/export_.html",
+        "types/A.html",
+        "variables/export_.x.html",
+      ],
+      [
+        ["index.html", "modules/export_.html"],
+        ["modules/export_.html", "../variables/export_.x.html"],
+        ["functions/export_.f.html", "../interfaces/T.html"],
+      ],
+    ],
+  ] as const)("documents %s export assignments", async (kind, paths, links) => {
+    const root = inject("fixtures");
+    const files = await renderHtml(
+      convert({
+        name: "test",
+        entryPoints: [
+          {
+            name: "test",
+            file: join(root, `export-assignment-${kind}.d.cts`),
+          },
+        ],
+        roots: [root],
+      }),
+    );
+    expect(
+      [...files.keys()]
+        .filter((path) => path.includes("/") && path.endsWith(".html"))
+        .toSorted(),
+    ).toStrictEqual(paths);
+    for (const [page, target] of links) {
+      expect(files.get(page)).toContain(`href="${target}"`);
+    }
   });
 
   it("shows the values of constants declared without types", async () => {
