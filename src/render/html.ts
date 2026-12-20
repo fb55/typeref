@@ -189,6 +189,10 @@ const layoutIds = new Set([
   "Site-Navigation",
 ]);
 
+/** An HTML attribute: its name, then any value, so values never read as names. */
+const attribute =
+  /(?<name>[^\s"'/<=>]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<=>`]+))?/gu;
+
 /**
  * @param id A second ID for a heading.
  * @returns A native fragment target at the same location.
@@ -317,7 +321,9 @@ class HtmlWriter {
             if (
               this.inReadme &&
               groups?.["tag"]?.toLowerCase() === "h1" &&
-              !/\shidden(?:[\s=]|$)/iu.test(groups["attributes"] ?? "")
+              ![...(groups["attributes"] ?? "").matchAll(attribute)].some(
+                (match) => match.groups?.["name"]?.toLowerCase() === "hidden",
+              )
             ) {
               this.hasReadmeTitle = true;
             }
