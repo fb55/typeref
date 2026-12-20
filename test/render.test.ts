@@ -275,6 +275,38 @@ describe("renderHtml", () => {
     }
   });
 
+  it("documents the separate pages of merged type and value exports", async () => {
+    const files = await renderHtml(fixture(["merged-type-value"]));
+    expect(
+      [...files.keys()]
+        .filter((path) => /\/(?:I|Kind|merged(?:\.x)?)\.html$/u.test(path))
+        .toSorted(),
+    ).toStrictEqual([
+      "functions/merged.html",
+      "interfaces/I.html",
+      "modules/merged.html",
+      "types/Kind.html",
+      "variables/I.html",
+      "variables/Kind.html",
+      "variables/merged.x.html",
+    ]);
+    expect(files.get("types/Instance.html")).toContain(
+      'href="../interfaces/I.html"',
+    );
+    expect(files.get("types/Constructor.html")).toContain(
+      'href="../variables/I.html"',
+    );
+    expect(files.get("types/KindValue.html")).toContain(
+      'href="../variables/Kind.html"',
+    );
+    expect(files.get("types/MergedValue.html")).toContain(
+      'href="../functions/merged.html"',
+    );
+    expect(files.get("modules/merged.html")).toContain(
+      'href="../variables/merged.x.html"',
+    );
+  });
+
   it("shows the values of constants declared without types", async () => {
     const project = fixture(["round10-helpers"]);
     const files = await renderHtml(project);

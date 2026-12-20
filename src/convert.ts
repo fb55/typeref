@@ -236,6 +236,45 @@ function kindOf(nodes: Node[]): Kind | undefined {
 }
 
 /**
+ * @param symbol Declarations sharing an exported name.
+ * @returns The groups documented on separate pages.
+ */
+function splitSymbol(symbol: Declared): Declared[] {
+  const kind = kindOf(symbol.nodes);
+  // Interfaces merged into classes, and namespaces adding class or enum
+  // members, are documented with the class or enum.
+  if (symbol.nodes.length < 2 || kind === "Class" || kind === "Enum") {
+    return [symbol];
+  }
+  const kinds: Kind[] = [
+    "Interface",
+    "TypeAlias",
+    "Function",
+    "Variable",
+    "Namespace",
+  ];
+  return kinds.flatMap((part) => {
+    const nodes = symbol.nodes.filter((node) => kindOf([node]) === part);
+    return nodes.length > 0 ? [{ ...symbol, nodes }] : [];
+  });
+}
+
+/**
+ * @param symbol A referenced symbol.
+ * @param isValue Whether the reference is to the value, as in `typeof X`.
+ * @returns The group that the reference points to.
+ */
+function symbolInSpace(symbol: Symbol, isValue: boolean): Symbol {
+  if (symbol.kind !== "declaration" || symbol.nodes.length < 2) return symbol;
+  return (
+    splitSymbol(symbol).find(({ nodes }) => {
+      const kind = kindOf(nodes);
+      return (kind !== "Interface" && kind !== "TypeAlias") === isValue;
+    }) ?? symbol
+  );
+}
+
+/**
  * Groups members by name: overloads, and an accessor's getter and setter.
  * Signatures (call, construct, index) are grouped by their kind.
  *
@@ -786,10 +825,16 @@ class Converter {
       });
     }
     // A declaration exported under several names is documented under its own.
-    const declared = symbols.toSorted(
-      ([nameA, symbolA], [nameB, symbolB]) =>
-        Number(symbolB?.name === nameB) - Number(symbolA?.name === nameA),
-    );
+    const declared = symbols
+      .flatMap<(typeof symbols)[number]>(([name, symbol]) =>
+        symbol?.kind === "declaration"
+          ? splitSymbol(symbol).map((part) => [name, part] as const)
+          : [[name, symbol] as const],
+      )
+      .toSorted(
+        ([nameA, symbolA], [nameB, symbolB]) =>
+          Number(symbolB?.name === nameB) - Number(symbolA?.name === nameA),
+      );
     for (const [name, symbol] of declared) {
       if (symbol?.kind !== "declaration" && symbol?.kind !== "builtin") {
         continue;
@@ -1012,7 +1057,7 @@ class Converter {
       case "TSDeclareFunction":
       case "FunctionDeclaration": {
         declaration.signatures = nodes
-          .filter((node) => node.type === main.type)
+          .filter((node) => kindOf([node]) === "Function")
           // Signatures are named as exported: `export { impl as name }`.
           .map((node) =>
             this.signature(
@@ -1077,6 +1122,7 @@ class Converter {
       expression: Node;
       typeArguments: TSTypeParameterInstantiation | null | undefined;
       isExtends: boolean;
+      isValue?: boolean;
       /** Interfaces merged into a class add their bases' members as its own. */
       isMerged?: boolean;
     }[] = [];
@@ -1102,6 +1148,7 @@ class Converter {
             expression: node.superClass,
             typeArguments: node.superTypeArguments,
             isExtends: true,
+            isValue: true,
           });
         }
         for (const clause of node.implements ?? []) {
@@ -1174,7 +1221,12 @@ class Converter {
       if (seen.has(key)) continue;
       seen.add(key);
       const type = this.within(context, () =>
-        this.heritageType(file, clause.expression, clause.typeArguments),
+        this.heritageType(
+          file,
+          clause.expression,
+          clause.typeArguments,
+          clause.isValue,
+        ),
       );
       if (clause.isExtends) (declaration.extends ??= []).push(type);
       else (declaration.implements ??= []).push(type);
@@ -1184,6 +1236,7 @@ class Converter {
           clause.expression,
           new Set(),
           clause.typeArguments,
+          clause.isValue,
         ),
       );
       for (const base of bases) {
@@ -1272,6 +1325,7 @@ class Converter {
    * @param node The clause's expression or type.
    * @param seen Declarations already visited, against cycles.
    * @param typeArguments The arguments supplied to a base by the clause.
+   * @param isValue Whether this is a class extends expression.
    * @returns The members, grouped by name.
    */
   private baseMembers(
@@ -1279,6 +1333,7 @@ class Converter {
     node: Node,
     seen: Set<Node>,
     typeArguments?: TSTypeParameterInstantiation | null,
+    isValue = false,
   ): MemberGroup[] {
     switch (node.type) {
       case "TSIntersectionType": {
@@ -1295,15 +1350,25 @@ class Converter {
       case "TSTypeQuery": {
         const symbol = this.resolveName(file, node.exprName, true);
         return symbol
-          ? this.symbolMembers(symbol, seen, file, node.typeArguments)
+          ? this.symbolMembers(
+              symbolInSpace(symbol, true),
+              seen,
+              file,
+              node.typeArguments,
+            )
           : [];
       }
       case "Identifier":
       case "MemberExpression":
       case "TSQualifiedName": {
-        const symbol = this.resolveName(file, node);
+        const symbol = this.resolveName(file, node, isValue);
         return symbol
-          ? this.symbolMembers(symbol, seen, file, typeArguments)
+          ? this.symbolMembers(
+              symbolInSpace(symbol, isValue),
+              seen,
+              file,
+              typeArguments,
+            )
           : [];
       }
       default: {
@@ -1465,6 +1530,7 @@ class Converter {
                 node.superClass,
                 seen,
                 node.superTypeArguments,
+                true,
               ),
             );
           }
@@ -1825,13 +1891,14 @@ class Converter {
     file: SourceFile,
     expression: Node,
     typeArguments: TSTypeParameterInstantiation | null | undefined,
+    isValue = false,
   ): Type {
     const reference: Type = {
       type: "reference",
       name: textOf(file, expression),
     };
-    const symbol = this.resolveName(file, expression);
-    if (symbol) this.link(reference, symbol);
+    const symbol = this.resolveName(file, expression, isValue);
+    if (symbol) this.link(reference, symbol, isValue);
     if (typeArguments) {
       reference.typeArguments = typeArguments.params.map((type) =>
         this.type(file, type),
@@ -1884,15 +1951,20 @@ class Converter {
    *
    * @param holder The reference.
    * @param symbol The symbol.
+   * @param isValue Whether the reference is to the value.
    */
-  private link(holder: { target?: Target }, symbol: Symbol): void {
+  private link(
+    holder: { target?: Target },
+    symbol: Symbol,
+    isValue = false,
+  ): void {
     if (symbol.kind === "global" || symbol.kind === "builtin") {
       const target = this.targetOf(symbol, false);
       if (target) holder.target = target;
     } else {
       this.pending.push({
         holder,
-        symbol,
+        symbol: symbolInSpace(symbol, isValue),
         module: this.module,
         shouldDocument: this.options.shouldDocumentUnexported === true,
       });
@@ -2050,7 +2122,7 @@ class Converter {
           name: textOf(file, node.exprName),
         };
         const symbol = this.resolveName(file, node.exprName, true);
-        if (symbol) this.link(result, symbol);
+        if (symbol) this.link(result, symbol, true);
         if (node.typeArguments) {
           result.typeArguments = node.typeArguments.params.map((type) =>
             this.type(file, type),
@@ -2132,7 +2204,7 @@ class Converter {
         module: source.replace(/^node:/u, ""),
       };
     }
-    if (symbol) this.link(reference, symbol);
+    if (symbol) this.link(reference, symbol, kind === "query");
     if (node.typeArguments) {
       reference.typeArguments = node.typeArguments.params.map((type) =>
         this.type(file, type),
