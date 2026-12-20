@@ -42,7 +42,7 @@ export type Symbol =
    * An import from Node.js's modules, such as `node:stream`. The module is
    * its specifier without `node:`: `stream`, `fs/promises`.
    */
-  | { kind: "builtin"; name: string; module: string };
+  | { kind: "builtin"; name: string; module: string; namespace?: boolean };
 
 /** Imports, re-exports and their targets. */
 interface Binding {
@@ -455,6 +455,7 @@ export class Program {
           kind: "builtin",
           name: binding.imported === "*" ? name : binding.imported,
           module: binding.source.replace(/^node:/u, ""),
+          namespace: binding.imported === "*",
         }
       : undefined;
   }
@@ -508,7 +509,9 @@ export class Program {
   getMember(symbol: Symbol, name: string): Symbol | undefined {
     if (symbol.kind === "module") return this.getExport(symbol.file, name);
     // `stream.Transform`, of `import * as stream from "node:stream"`.
-    if (symbol.kind === "builtin") return { ...symbol, name };
+    if (symbol.kind === "builtin") {
+      return { kind: "builtin", name, module: symbol.module };
+    }
     if (symbol.kind !== "declaration") return undefined;
     for (const node of symbol.nodes) {
       if (node.type === "TSModuleDeclaration") {

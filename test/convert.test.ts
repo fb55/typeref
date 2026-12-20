@@ -1056,4 +1056,13 @@ describe("Node.js modules", () => {
       },
     ]);
   });
+
+  it("links capitalized namespace imports to the module's page", () => {
+    const [bytes] = query(fixture(["builtins"]), "bytes").signatures!;
+    const page = { kind: "url", url: "https://nodejs.org/api/buffer.html" };
+    expect([bytes.returns, bytes.comment?.summary[1]]).toMatchObject([
+      { type: "query", target: page },
+      { text: "Buffers", target: page },
+    ]);
+  });
 });

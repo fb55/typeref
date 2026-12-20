@@ -851,8 +851,11 @@ class Converter {
     if (symbol.kind === "builtin") {
       const page = `https://nodejs.org/api/${builtinPage(symbol.module)}.html`;
       // Classes have anchors from their headings, `Class: stream.Transform`
-      // or `Class: EventEmitter`; links to others land on the page.
-      if (!/^[A-Z]/u.test(symbol.name)) return { kind: "url", url: page };
+      // or `Class: EventEmitter`; links to others, and to the module itself,
+      // land on the page.
+      if (symbol.namespace === true || !/^[A-Z]/u.test(symbol.name)) {
+        return { kind: "url", url: page };
+      }
       const heading = nodeQualifiedClasses.has(symbol.module)
         ? `${symbol.module}${symbol.name}`
         : symbol.name;
@@ -2498,7 +2501,7 @@ class Converter {
       if (!found && (rest.length === 0 || symbol.kind === "builtin")) {
         const target = this.targetOf(
           symbol.kind === "builtin" && rest.length > 0
-            ? { ...symbol, name: rest[0] }
+            ? { kind: "builtin", name: rest[0], module: symbol.module }
             : symbol,
           false,
         );

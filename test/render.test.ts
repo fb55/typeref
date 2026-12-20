@@ -213,6 +213,10 @@ describe("renderHtml", () => {
     expect(files.get("classes/Stream.html")).toContain(
       '<p class="relation">Also has the members of <code><a class="n" href="https://nodejs.org/api/stream.html#class-streamtransform">Transform</a></code>, documented by Node.js.</p>',
     );
+    // Without type arguments, which may be another class's parameters.
+    expect(files.get("classes/Events.html")).toContain(
+      '<p class="relation">Also has the members of <code><a class="n" href="https://nodejs.org/api/events.html#class-eventemitter">EventEmitter</a></code>, documented by Node.js.</p>',
+    );
   });
 
   it("shows the values of constants declared without types", async () => {

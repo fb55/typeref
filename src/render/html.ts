@@ -1291,7 +1291,12 @@ class HtmlWriter {
           const base = this.router.get(type.target.id);
           if (base) visit(base);
         } else if (type.target?.url.startsWith("https://nodejs.org/api/")) {
-          bases.push(type);
+          // Not its type arguments, which may be another class's parameters.
+          bases.push({
+            type: "reference",
+            name: type.name,
+            target: type.target,
+          });
         }
       }
     };
