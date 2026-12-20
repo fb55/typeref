@@ -191,7 +191,12 @@ const layoutIds = new Set([
 
 /** An HTML attribute: its name, then any value, so values never read as names. */
 const attribute =
-  /(?<name>[^\s"'/<=>]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<=>`]+))?/gu;
+  /(?<name>[^\s"'/<=>]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<=>`][^\s>]*))?/gu;
+/** An HTML start tag, with its attributes, or a comment. */
+const tag = new RegExp(
+  String.raw`<(?<tag>\w+)(?<attributes>(?:\s+${attribute.source})*)\s*\/?>|<!--.*?-->`,
+  "gsu",
+);
 
 /**
  * @param id A second ID for a heading.
@@ -315,9 +320,7 @@ class HtmlWriter {
           ),
         html: (state, node) => {
           // Tags, with their quoted attributes, and comments.
-          for (const { groups } of node.value.matchAll(
-            /<(?<tag>\w+)(?<attributes>(?:\s+[^\s"'/<=>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<=>`]+))?)*)\s*\/?>|<!--.*?-->/gsu,
-          )) {
+          for (const { groups } of node.value.matchAll(tag)) {
             if (
               this.inReadme &&
               groups?.["tag"]?.toLowerCase() === "h1" &&
