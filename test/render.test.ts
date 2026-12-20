@@ -1089,9 +1089,22 @@ describe("TypeDoc HTML fragments", () => {
       { name: "others", rest: true },
     ];
     const files = await renderHtml(project);
-    expect(files.get("interfaces/Runner.html")).toContain(
-      '<span><span class="p">first</span>,</span><span><span class="p">second</span>?,</span><span>...<span class="p">others</span></span>',
-    );
+    const html = files.get("interfaces/Runner.html")!;
+    const code =
+      /<pre class="signature multiline"><code>(?<lines>.*?)<\/code>/su.exec(
+        html,
+      )!.groups!["lines"];
+    const lines = code
+      .split("<span>")
+      .slice(1)
+      .map((line) => line.replaceAll(/<[^>]+>/gu, ""));
+    expect(lines).toStrictEqual([
+      "run(",
+      "first,",
+      "second?,",
+      "...others",
+      "): void",
+    ]);
   });
 
   it("names the signatures of methods named like constructors after them", async () => {

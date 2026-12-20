@@ -256,7 +256,10 @@ class HtmlWriter {
             defaultHandlers.table(state, node),
           ),
         html: (state, node) => {
-          if (this.inReadme && /<h1(?:\s|>)/iu.test(node.value)) {
+          if (
+            this.inReadme &&
+            /<h1(?:\s|>)/iu.test(node.value.replaceAll(/<!--.*?-->/gsu, ""))
+          ) {
             this.hasReadmeTitle = true;
           }
           return defaultHandlers.html(state, node);

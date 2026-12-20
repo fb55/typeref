@@ -49,7 +49,7 @@ async function search(query) {
             rank:
               name === needle
                 ? 0
-                : full === needle
+                : full === needle || full.endsWith(`.${needle}`)
                   ? 1
                   : name.startsWith(needle)
                     ? 2
@@ -97,6 +97,7 @@ async function search(query) {
       return item;
     }),
   );
+  results.scrollTop = 0;
 }
 
 input.addEventListener("input", () => {
@@ -268,6 +269,9 @@ if (contents instanceof HTMLDetailsElement) {
   summary?.addEventListener("click", (event) => {
     if (wide.matches) event.preventDefault();
   });
+  contents.addEventListener("toggle", () => {
+    if (contents.open && !wide.matches) syncCurrent(true);
+  });
   // Above the page, it closes once a section is chosen, or on leaving it.
   contents.addEventListener("click", (event) => {
     if (
@@ -308,14 +312,24 @@ if (contents instanceof HTMLDetailsElement) {
   });
 }
 
+const tracksSections = CSS.supports("scroll-target-group: auto");
+
 /**
- * Mirrors the section in view, which CSS highlights, for assistive technology,
- * and keeps it in view in the contents' list.
+ * @param {boolean} preferHash Whether to prefer the linked section, even
+ *   when there is too little page left to scroll it to the top.
  */
-function syncCurrent() {
-  const current = document.querySelector(".toc a:target-current");
-  for (const link of document.querySelectorAll(".toc a")) {
-    link.setAttribute("aria-current", String(link === current));
+function syncCurrent(preferHash) {
+  const target =
+    preferHash && location.hash
+      ? document.querySelector(`.toc a[href="${CSS.escape(location.hash)}"]`)
+      : null;
+  const current =
+    target ??
+    (tracksSections ? document.querySelector(".toc a:target-current") : null);
+  if (tracksSections) {
+    for (const link of document.querySelectorAll(".toc a")) {
+      link.setAttribute("aria-current", String(link === current));
+    }
   }
   const list = current?.closest(".toc-list");
   if (
@@ -327,14 +341,25 @@ function syncCurrent() {
   }
 }
 
-if (CSS.supports("scroll-target-group: auto")) {
-  // The section in view updates after scrolling ends.
-  const sync = () => {
-    setTimeout(syncCurrent, 0);
+if (tracksSections) {
+  // Fragment navigation can itself fire scrollend.
+  /** @type {number | undefined} */
+  let linkedAt;
+  const followHash = () => {
+    linkedAt = scrollY;
+    syncCurrent(true);
   };
-  sync();
-  document.addEventListener("scrollend", sync);
-  addEventListener("hashchange", sync);
+  addEventListener("load", followHash);
+  addEventListener("hashchange", followHash);
+  document.addEventListener("scrollend", () => {
+    // The browser updates :target-current after scrolling ends.
+    setTimeout(() => {
+      if (scrollY !== linkedAt) {
+        linkedAt = undefined;
+        syncCurrent(false);
+      }
+    }, 0);
+  });
 }
 
 export {};
