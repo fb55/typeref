@@ -351,11 +351,16 @@ describe("renderHtml", () => {
       );
       write(
         "impl.ts",
-        "export interface I { v: string }\nexport declare const I: { new (): I };",
+        "export interface I { v: string }\nexport declare const I: { new (): I };\nexport interface N { n: string }\nexport declare namespace N { interface Nested { a: string } }",
       );
       const index = write(
         "index.ts",
-        `export type { I } from "./impl";
+        `export type { I, N } from "./impl";
+declare const Early: EarlyConstructor;
+interface Early { early: string }
+interface EarlyConstructor { new (): Early }
+declare const Alias: typeof Early;
+export declare class FromAlias extends Alias {}
 export { D } from "dep";
 export function over(value: string): void;
 export function over(value: number): void;
@@ -399,6 +404,12 @@ export declare namespace merged { const x: number }`,
           ),
         )
         .toStrictEqual([]);
+      // Namespaces' types stay with them.
+      expect.soft(paths.some((path) => path.includes("N.Nested"))).toBe(true);
+      // Through \`typeof\`, whichever is declared first.
+      expect
+        .soft(named("FromAlias")[0]?.children?.map((child) => child.name))
+        .toContain("early");
       // Dependencies' declarations are not split.
       expect.soft(named("D")).toHaveLength(1);
       // Implementations of overloads are not documented.

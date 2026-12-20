@@ -845,7 +845,10 @@ class Converter {
           return [[name, symbol] as const];
         }
         const parts = splitSymbol(symbol);
-        const types = parts.filter((part) => !isValueSide(part));
+        // Namespaces keep the types they export usable: `N.Nested`.
+        const types = parts.filter(
+          (part) => !isValueSide(part) || kindOf(part.nodes) === "Namespace",
+        );
         return (
           this.program.isTypeOnlyExport(file, name, containers) &&
           types.length > 0
@@ -1386,22 +1389,22 @@ class Converter {
       case "TSTypeQuery": {
         const symbol = this.resolveName(file, node.exprName, true);
         return symbol
-          ? this.symbolMembers(
-              symbolInSpace(symbol, true),
-              seen,
-              file,
-              node.typeArguments,
-            )
+          ? this.symbolMembers(symbol, seen, file, node.typeArguments)
           : [];
       }
       case "Identifier":
       case "MemberExpression":
       case "TSQualifiedName": {
-        // Of a type and a value, the members of both, as an interface
-        // gives those of the instances a variable constructs.
+        // Of a type and a value, a value's members are those of both, as an
+        // interface gives those of the instances a variable constructs.
         const symbol = this.resolveName(file, node, isValue);
         return symbol
-          ? this.symbolMembers(symbol, seen, file, typeArguments)
+          ? this.symbolMembers(
+              isValue ? symbol : symbolInSpace(symbol, false),
+              seen,
+              file,
+              typeArguments,
+            )
           : [];
       }
       default: {
