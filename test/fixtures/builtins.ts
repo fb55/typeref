@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import type { FileHandle } from "fs/promises";
 import * as Buffers from "node:buffer";
-import { EventEmitter } from "node:events";
+import DefaultEmitter, { EventEmitter } from "node:events";
+import { EOL } from "node:os";
 import * as stream from "node:stream";
 import { Transform } from "node:stream";
 import type { ReadableStream } from "node:stream/web";
@@ -32,3 +33,5 @@ export declare function pipe(
 
 /** Uses {@link Buffers}. */
 export declare function bytes(): typeof Buffers;
+
+export declare function emit(emitter: DefaultEmitter): typeof EOL;

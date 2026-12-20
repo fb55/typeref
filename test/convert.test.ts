@@ -1057,6 +1057,23 @@ describe("Node.js modules", () => {
     ]);
   });
 
+  it("links default-imported EventEmitter to its section, constants to their page", () => {
+    const [emit] = query(fixture(["builtins"]), "emit").signatures!;
+    expect([emit.parameters[0].type, emit.returns]).toMatchObject([
+      {
+        name: "DefaultEmitter",
+        target: {
+          kind: "url",
+          url: "https://nodejs.org/api/events.html#class-eventemitter",
+        },
+      },
+      {
+        type: "query",
+        target: { kind: "url", url: "https://nodejs.org/api/os.html" },
+      },
+    ]);
+  });
+
   it("links capitalized namespace imports to the module's page", () => {
     const [bytes] = query(fixture(["builtins"]), "bytes").signatures!;
     const page = { kind: "url", url: "https://nodejs.org/api/buffer.html" };

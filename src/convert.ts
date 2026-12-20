@@ -850,15 +850,24 @@ class Converter {
     }
     if (symbol.kind === "builtin") {
       const page = `https://nodejs.org/api/${builtinPage(symbol.module)}.html`;
+      // `import EventEmitter from "node:events"`.
+      const name =
+        symbol.name === "default" && symbol.module === "events"
+          ? "EventEmitter"
+          : symbol.name;
       // Classes have anchors from their headings, `Class: stream.Transform`
-      // or `Class: EventEmitter`; links to others, and to the module itself,
-      // land on the page.
-      if (symbol.namespace === true || !/^[A-Z]/u.test(symbol.name)) {
+      // or `Class: EventEmitter`; links to others, such as constants
+      // (`EOL`), and to the module itself, land on the page.
+      if (
+        symbol.namespace === true ||
+        !/^[A-Z]/u.test(name) ||
+        !/[a-z]/u.test(name)
+      ) {
         return { kind: "url", url: page };
       }
       const heading = nodeQualifiedClasses.has(symbol.module)
-        ? `${symbol.module}${symbol.name}`
-        : symbol.name;
+        ? `${symbol.module}${name}`
+        : name;
       return { kind: "url", url: `${page}#class-${heading.toLowerCase()}` };
     }
     if (symbol.kind === "module") {
