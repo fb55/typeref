@@ -510,6 +510,8 @@ export declare namespace merged { const x: number }`,
       ["# Title", false],
       ["<h1>Title</h1>", false],
       ["<!-- <h1>Title</h1> -->", true],
+      ['<img alt="An <h1> tag" src="a.png">', true],
+      ["<h1 hidden>Title</h1>", true],
     ] as const) {
       const files = await renderHtml({ name: "project", readme, modules: [] });
       expect(files.get("index.html")!.includes("<h1>project</h1>")).toBe(

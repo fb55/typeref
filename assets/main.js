@@ -40,11 +40,12 @@ async function search(query) {
   const matches = needle
     ? entries.flatMap((entry) => {
         // Members are found by their names, and as `Parent.member`.
-        const name = entry.name.toLowerCase();
-        const full =
+        const exact =
           entry.parent === undefined
-            ? name
-            : `${entry.parent.toLowerCase()}.${name}`;
+            ? entry.name
+            : `${entry.parent}.${entry.name}`;
+        const name = entry.name.toLowerCase();
+        const full = exact.toLowerCase();
         if (!full.includes(needle)) return [];
         return [
           {
@@ -54,12 +55,14 @@ async function search(query) {
                 ? Number(entry.name !== term) * 2 +
                   Number(entry.kind === "Property")
                 : full === needle || full.endsWith(`.${needle}`)
-                  ? 4
+                  ? exact === term || exact.endsWith(`.${term}`)
+                    ? 4
+                    : 5
                   : name.startsWith(needle)
-                    ? 5
+                    ? 6
                     : full.startsWith(needle)
-                      ? 6
-                      : 7,
+                      ? 7
+                      : 8,
           },
         ];
       })
@@ -104,7 +107,13 @@ async function search(query) {
   );
   const count = results.childElementCount;
   searchStatus.textContent =
-    count === 0 ? "" : count === 1 ? "1 result" : `${count} results`;
+    count === 0
+      ? ""
+      : count < matches.length
+        ? `${count} of ${matches.length} results`
+        : count === 1
+          ? "1 result"
+          : `${count} results`;
   results.scrollTop = 0;
 }
 
@@ -366,20 +375,23 @@ function followHash() {
   syncCurrent();
 }
 
+function hashInView() {
+  const top = document.querySelector(":target")?.getBoundingClientRect().top;
+  return top !== undefined && top >= 0 && top < innerHeight;
+}
+
+// Reloads and history restore the reader's place without a scrollend.
 addEventListener("load", () => {
+  if (linkedAt === undefined && !hashInView()) linkedAt = null;
   if (linkedAt !== null) followHash();
+  else if (tracksSections) syncCurrent();
 });
 addEventListener("hashchange", followHash);
 document.addEventListener("scrollend", () => {
   // The browser updates :target-current after scrolling ends. The initial
   // fragment jump can finish before images have loaded.
   setTimeout(() => {
-    if (linkedAt === undefined) {
-      const top = document
-        .querySelector(":target")
-        ?.getBoundingClientRect().top;
-      if (top !== undefined && top >= 0 && top < innerHeight) followHash();
-    }
+    if (linkedAt === undefined && hashInView()) followHash();
     if (scrollY !== linkedAt) {
       linkedAt = null;
       if (tracksSections) syncCurrent();

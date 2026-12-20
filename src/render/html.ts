@@ -256,11 +256,17 @@ class HtmlWriter {
             defaultHandlers.table(state, node),
           ),
         html: (state, node) => {
-          if (
-            this.inReadme &&
-            /<h1(?:\s|>)/iu.test(node.value.replaceAll(/<!--.*?-->/gsu, ""))
-          ) {
-            this.hasReadmeTitle = true;
+          // Tags, with their quoted attributes, and comments.
+          for (const { groups } of node.value.matchAll(
+            /<(?<tag>\w+)(?<attributes>(?:\s+[^\s=>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>|<!--.*?-->/gsu,
+          )) {
+            if (
+              this.inReadme &&
+              groups?.["tag"]?.toLowerCase() === "h1" &&
+              !/\shidden(?:[\s=]|$)/iu.test(groups["attributes"] ?? "")
+            ) {
+              this.hasReadmeTitle = true;
+            }
           }
           return defaultHandlers.html(state, node);
         },
