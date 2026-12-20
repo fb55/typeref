@@ -1,0 +1,4 @@
+{
+  "name": "unmapped-constructor",
+  "types": "dist/index.d.ts"
+}

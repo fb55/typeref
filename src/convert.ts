@@ -400,6 +400,19 @@ function findComment(file: SourceFile, node: Node): string | undefined {
       ? first.text
       : undefined;
   }
+  return leadingComment(file, node)?.text;
+}
+
+/**
+ * @param file The file the node is in.
+ * @param node A declaration.
+ * @returns The doc comment right before it, if there is one.
+ */
+function leadingComment(
+  file: SourceFile,
+  node: Node,
+): SourceFile["docComments"][number] | undefined {
+  const { docComments } = file;
   let low = 0;
   let high = docComments.length;
   while (low < high) {
@@ -410,7 +423,7 @@ function findComment(file: SourceFile, node: Node): string | undefined {
   if (low === 0) return undefined;
   const comment = docComments[low - 1];
   const between = file.text.slice(comment.end, node.start);
-  return modifiersPattern.test(between) ? comment.text : undefined;
+  return modifiersPattern.test(between) ? comment : undefined;
 }
 
 /**
@@ -2300,11 +2313,14 @@ class Converter {
     const named = node as { id?: Node | null; key?: Node };
     const position = (named.id ?? named.key ?? node).start;
     const line = lineOf(position);
+    const comment =
+      node.type === "Program" ? undefined : leadingComment(file, node);
     const located = this.sources.locate(
       file.path,
       line,
       position - lines[line],
       lineOf(node.end),
+      comment && lineOf(comment.start),
     );
     // A file is located at its first line.
     if (node.type === "Program") located.line = 1;

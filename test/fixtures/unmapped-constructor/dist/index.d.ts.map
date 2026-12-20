@@ -1,0 +1,1 @@
+{"version":3,"file":"index.d.ts","sourceRoot":"","sources":["../lib/index.ts"],"names":[],"mappings":"AAAA,qBAAa,IAAI;IACI,KAAK,EAAE,MAAM;gBAAb,KAAK,EAAE,MAAM;CACjC;AAED,qBAAa,OAAQ,SAAQ,IAAI;IAC/B,2BAA2B;IAC3B,OAAO,CAAC,KAAK,CAAS;IAEtB,kBAAkB;;IAKlB,gBAAgB;IAChB,MAAM,IAAI,OAAO;CAGlB"}

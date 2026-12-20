@@ -103,6 +103,22 @@ describe("loadProject", () => {
     ]);
   });
 
+  it("places declarations without mappings, as TypeScript 6 leaves constructors after property initializers, by their comments", () => {
+    const project = loadProject(join(fixtures, "unmapped-constructor"));
+    const derived = project.modules[0].children!.find(
+      (child) => child.name === "Derived",
+    )!;
+    expect(
+      ["constructor", "method"].map(
+        (name) =>
+          derived.children!.find((child) => child.name === name)!.sources,
+      ),
+    ).toStrictEqual([
+      [{ file: "index.ts", line: 10 }],
+      [{ file: "index.ts", line: 15 }],
+    ]);
+  });
+
   it("documents subpaths exporting the same file as their own modules", () => {
     const [main, alias] = loadProject(join(fixtures, "aliased")).modules;
     expect([

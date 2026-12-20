@@ -9,7 +9,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { decodedMappings, TraceMap } from "@jridgewell/trace-mapping";
+import {
+  decodedMappings,
+  TraceMap,
+  type SourceMapSegment,
+} from "@jridgewell/trace-mapping";
 
 /** A repository on GitHub or GitLab, and the commit to link to. */
 interface Repository {
@@ -45,6 +49,9 @@ export class Sources {
    * @param line The line, starting at 0.
    * @param column The column, starting at 0.
    * @param lastLine The declaration's last line, to look for a mapping until.
+   * @param commentLine The first line of the declaration's comment, if it has
+   *   one: comments are copied as they are, so the declaration is as far
+   *   below its comment in the source.
    * @returns The source file and line (starting at 1); the declaration file's
    *   when it has no map.
    */
@@ -53,15 +60,18 @@ export class Sources {
     line: number,
     column: number,
     lastLine: number = line,
+    commentLine?: number,
   ): { file: string; line: number } {
     const map = this.getMap(file);
+    const segmentsOf = (
+      index: number,
+    ): Exclude<SourceMapSegment, [number]>[] | undefined =>
+      decodedMappings(map!)[index]?.filter((segment) => segment.length !== 1);
     // Some names, such as `constructor`, are not mapped: the next mapped line.
     if (map !== undefined) {
       for (let index = line; index <= lastLine; index++) {
-        const segments = decodedMappings(map)[index]?.filter(
-          (segment) => segment.length !== 1,
-        );
-        if (!segments?.length) continue;
+        const segments = segmentsOf(index);
+        if (segments === undefined || segments.length === 0) continue;
         let best = segments[0];
         for (const segment of segments) {
           if (index === line && segment[0] > column) break;
@@ -70,8 +80,21 @@ export class Sources {
         }
         // Sources not on disk (`https:` roots) leave the declaration's place.
         const source = map.resolvedSources[best[1]];
-        if (!source.startsWith("file:")) break;
+        if (!source.startsWith("file:")) return { file, line: line + 1 };
         return { file: fileURLToPath(source), line: best[2] + 1 };
+      }
+      // TypeScript 6 leaves some declarations unmapped, such as constructors
+      // after property initializers: their comments are mapped.
+      if (commentLine !== undefined) {
+        const [comment] = segmentsOf(commentLine) ?? [];
+        const source =
+          comment === undefined ? undefined : map.resolvedSources[comment[1]];
+        if (comment !== undefined && source?.startsWith("file:") === true) {
+          return {
+            file: fileURLToPath(source),
+            line: comment[2] + 1 + line - commentLine,
+          };
+        }
       }
     }
     return { file, line: line + 1 };

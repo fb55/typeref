@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Constructors that TypeScript 6 leaves out of declaration maps, those after
+  property initializers, link to their source rather than the `.d.ts` file.
+
 ## 0.4.0
 
 - A type and a value sharing a name, such as an interface and a variable, or a
