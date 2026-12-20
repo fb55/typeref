@@ -11,6 +11,59 @@ import { describe, expect, it } from "vitest";
 import { convert } from "../src/convert.ts";
 import { fixture, query } from "./helpers.ts";
 
+describe("generic inheritance", () => {
+  const project = fixture(["inherited-type-arguments"]);
+
+  it("instantiates inherited class fields, constructors, and method types", () => {
+    const string = { type: "intrinsic", name: "string" };
+    const numberArray = {
+      type: "array",
+      elementType: { type: "intrinsic", name: "number" },
+    };
+    const method = query(project, "Direct.method").signatures![0];
+    const shadow = query(project, "Derived.shadow").signatures![0];
+    const methodU = { type: "reference", name: "U", typeParameter: true };
+    const methodT = { type: "reference", name: "T", typeParameter: true };
+    expect(query(project, "Direct.field").type).toStrictEqual(string);
+    expect(
+      query(project, "Direct.constructor").signatures![0].parameters[0].type,
+    ).toStrictEqual(string);
+    expect(method.parameters.map((parameter) => parameter.type)).toStrictEqual([
+      methodU,
+      string,
+    ]);
+    expect(method.returns).toStrictEqual(string);
+    expect(query(project, "Derived.field").type).toStrictEqual(numberArray);
+    expect(
+      query(project, "Derived.constructor").signatures![0].parameters[0].type,
+    ).toStrictEqual(numberArray);
+    expect(shadow.parameters[0].type).toStrictEqual(methodT);
+    expect(shadow.returns).toStrictEqual(methodT);
+  });
+
+  it("uses defaults that reference earlier interface type parameters", () => {
+    const string = { type: "intrinsic", name: "string" };
+    const boolean = { type: "intrinsic", name: "boolean" };
+    const method = query(project, "PartialDefaults.method").signatures![0];
+    const methodT = { type: "reference", name: "T", typeParameter: true };
+    expect(query(project, "Defaults.field").type).toStrictEqual(string);
+    expect(query(project, "Defaults.list").type).toStrictEqual({
+      type: "array",
+      elementType: string,
+    });
+    expect(query(project, "PartialDefaults.field").type).toStrictEqual(boolean);
+    expect(query(project, "PartialDefaults.list").type).toStrictEqual({
+      type: "array",
+      elementType: boolean,
+    });
+    expect(method.parameters.map((parameter) => parameter.type)).toStrictEqual([
+      methodT,
+      { type: "array", elementType: boolean },
+    ]);
+    expect(method.returns).toStrictEqual(methodT);
+  });
+});
+
 describe("syntax errors", () => {
   it("fail the conversion instead of dropping declarations", () => {
     const directory = mkdtempSync(join(tmpdir(), "typeref-convert-"));
