@@ -203,6 +203,20 @@ function inferredNames(node: unknown): string[] {
   ];
 }
 
+/** Node.js's modules whose docs name their classes with the module's name. */
+const nodeQualifiedClasses = new Set([
+  "dgram",
+  "fs",
+  "http",
+  "https",
+  "net",
+  "readline",
+  "stream",
+  "tls",
+  "vm",
+  "zlib",
+]);
+
 /**
  * @param nodes Merged declarations.
  * @returns The kind they are documented as.
@@ -834,12 +848,15 @@ class Converter {
       const url = globalUrl(symbol.name);
       return url === undefined ? undefined : { kind: "url", url };
     }
-    // Their pages: anchors of classes do not follow one pattern.
     if (symbol.kind === "builtin") {
-      return {
-        kind: "url",
-        url: `https://nodejs.org/api/${symbol.module}.html`,
-      };
+      const page = `https://nodejs.org/api/${builtinPage(symbol.module)}.html`;
+      // Classes have anchors from their headings, `Class: stream.Transform`
+      // or `Class: EventEmitter`; links to others land on the page.
+      if (!/^[A-Z]/u.test(symbol.name)) return { kind: "url", url: page };
+      const heading = nodeQualifiedClasses.has(symbol.module)
+        ? `${symbol.module}${symbol.name}`
+        : symbol.name;
+      return { kind: "url", url: `${page}#class-${heading.toLowerCase()}` };
     }
     if (symbol.kind === "module") {
       const namespace = this.namespaces.get(symbol.file);
@@ -2065,7 +2082,7 @@ class Converter {
       symbol = {
         kind: "builtin",
         name: names.at(-1) ?? source,
-        module: builtinPage(source),
+        module: source.replace(/^node:/u, ""),
       };
     }
     if (symbol) this.link(reference, symbol);
@@ -2479,7 +2496,12 @@ class Converter {
       }
       // Members of Node.js's modules (`stream.Readable`) are on their pages.
       if (!found && (rest.length === 0 || symbol.kind === "builtin")) {
-        const target = this.targetOf(symbol, false);
+        const target = this.targetOf(
+          symbol.kind === "builtin" && rest.length > 0
+            ? { ...symbol, name: rest[0] }
+            : symbol,
+          false,
+        );
         if (target) return target;
       }
       // Members of namespace imports (`api.Parser#parse`), as types link

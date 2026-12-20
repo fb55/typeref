@@ -986,28 +986,44 @@ describe("Node.js modules", () => {
     ]).toMatchObject([
       {
         name: "Transform",
-        target: { kind: "url", url: "https://nodejs.org/api/stream.html" },
+        target: {
+          kind: "url",
+          url: "https://nodejs.org/api/stream.html#class-streamtransform",
+        },
       },
       [],
-      // Their submodules are documented with them.
+      // Their submodules are documented with them; their classes are not
+      // named with the module's.
       {
         name: "FileHandle",
-        target: { kind: "url", url: "https://nodejs.org/api/fs.html" },
+        target: {
+          kind: "url",
+          url: "https://nodejs.org/api/fs.html#class-filehandle",
+        },
       },
       // Members of namespace imports.
       {
         name: "stream.Readable",
-        target: { kind: "url", url: "https://nodejs.org/api/stream.html" },
+        target: {
+          kind: "url",
+          url: "https://nodejs.org/api/stream.html#class-streamreadable",
+        },
       },
       // Documented on a page of their own.
       {
         name: "ReadableStream",
-        target: { kind: "url", url: "https://nodejs.org/api/webstreams.html" },
+        target: {
+          kind: "url",
+          url: "https://nodejs.org/api/webstreams.html#class-readablestream",
+        },
       },
       // Inline import types, of members and of modules.
       {
         name: "Readable",
-        target: { kind: "url", url: "https://nodejs.org/api/stream.html" },
+        target: {
+          kind: "url",
+          url: "https://nodejs.org/api/stream.html#class-streamreadable",
+        },
       },
       {
         type: "query",
@@ -1016,17 +1032,26 @@ describe("Node.js modules", () => {
       // Links in comments.
       {
         text: "stream.Readable",
-        target: { kind: "url", url: "https://nodejs.org/api/stream.html" },
+        target: {
+          kind: "url",
+          url: "https://nodejs.org/api/stream.html#class-streamreadable",
+        },
       },
       // Re-exports of them, and their uses.
       {
         name: "Barreled",
-        target: { kind: "url", url: "https://nodejs.org/api/stream.html" },
+        target: {
+          kind: "url",
+          url: "https://nodejs.org/api/stream.html#class-streamreadable",
+        },
       },
       {
         kind: "Reference",
         type: {
-          target: { kind: "url", url: "https://nodejs.org/api/stream.html" },
+          target: {
+            kind: "url",
+            url: "https://nodejs.org/api/stream.html#class-streamreadable",
+          },
         },
       },
     ]);

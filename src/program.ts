@@ -38,7 +38,10 @@ export type Symbol =
   | { kind: "module"; name: string; file: SourceFile }
   /** A global, such as `Map`, or a name that is not declared. */
   | { kind: "global"; name: string }
-  /** An import from Node.js's modules, such as `node:stream`. */
+  /**
+   * An import from Node.js's modules, such as `node:stream`. The module is
+   * its specifier without `node:`: `stream`, `fs/promises`.
+   */
   | { kind: "builtin"; name: string; module: string };
 
 /** Imports, re-exports and their targets. */
@@ -451,7 +454,7 @@ export class Program {
       ? {
           kind: "builtin",
           name: binding.imported === "*" ? name : binding.imported,
-          module: builtinPage(binding.source),
+          module: binding.source.replace(/^node:/u, ""),
         }
       : undefined;
   }

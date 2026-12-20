@@ -1022,6 +1022,7 @@ class HtmlWriter {
         parts.push(
           this.declarationSignature(declaration),
           definedIn(declaration.sources),
+          this.nodeBases(declaration),
           this.comment(declaration, 2),
           this.typeParameterList(declaration.typeParameters, 2),
         );
@@ -1270,6 +1271,40 @@ class HtmlWriter {
         : []),
       this.tags(comment, level),
       this.relations(declaration),
+    );
+  }
+
+  /**
+   * @param declaration A class or interface.
+   * @returns Where Node.js documents the members it inherits, also through
+   *   its bases, which are not listed here.
+   */
+  private nodeBases(declaration: Declaration): Result | undefined {
+    const bases: Type[] = [];
+    const seen = new Set<Declaration>();
+    const visit = (item: Declaration): void => {
+      if (seen.has(item)) return;
+      seen.add(item);
+      for (const type of item.extends ?? []) {
+        if (type.type !== "reference") continue;
+        if (type.target?.kind === "declaration") {
+          const base = this.router.get(type.target.id);
+          if (base) visit(base);
+        } else if (type.target?.url.startsWith("https://nodejs.org/api/")) {
+          bases.push(type);
+        }
+      }
+    };
+    visit(declaration);
+    if (bases.length === 0) return undefined;
+    return h(
+      "p.relation",
+      "Also has the members of ",
+      bases.flatMap((type, index) => [
+        index === 0 ? "" : ", ",
+        h("code", this.type(type)),
+      ]),
+      ", documented by Node.js.",
     );
   }
 
