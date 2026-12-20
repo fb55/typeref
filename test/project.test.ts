@@ -114,10 +114,13 @@ describe("loadProject", () => {
       member("Derived", "method"),
       // Blank lines between comments and declarations are dropped in `.d.ts`.
       member("Spaced", "constructor"),
+      // As are comments that are not doc comments.
+      member("Annotated", "constructor"),
     ]).toStrictEqual([
       [{ file: "index.ts", line: 10 }],
       [{ file: "index.ts", line: 15 }],
       [{ file: "index.ts", line: 27 }],
+      [{ file: "index.ts", line: 38 }],
     ]);
   });
 

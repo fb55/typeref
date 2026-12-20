@@ -17,4 +17,9 @@ export declare class Spaced extends Base {
    */
   constructor();
 }
+export declare class Annotated extends Base {
+  private ready;
+  /** Behind other comments. */
+  constructor();
+}
 //# sourceMappingURL=index.d.ts.map

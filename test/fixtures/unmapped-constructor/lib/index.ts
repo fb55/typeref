@@ -28,3 +28,14 @@ export class Spaced extends Base {
     super(2);
   }
 }
+
+export class Annotated extends Base {
+  private ready = false;
+
+  /** Behind other comments. */
+  // A line comment.
+  /* A block comment. */
+  constructor() {
+    super(3);
+  }
+}

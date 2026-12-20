@@ -26,8 +26,9 @@ interface Repository {
  * @param text A source file.
  * @param line The line of a block comment's start, starting at 0.
  * @param column The column of its start.
- * @returns The line of what follows the comment, starting at 0; `undefined`
- *   without a block comment there, or anything after it.
+ * @returns The line of the code after the comment, past whitespace and
+ *   other comments, starting at 0; `undefined` without a block comment there,
+ *   or code after it.
  */
 function afterComment(
   text: string,
@@ -38,10 +39,11 @@ function afterComment(
   const rest = [lines[line]?.slice(column), ...lines.slice(line + 1)].join(
     "\n",
   );
-  const end = rest.startsWith("/*") ? rest.indexOf("*/", 2) : -1;
-  const next = end === -1 ? -1 : rest.slice(end + 2).search(/\S/u);
-  if (next === -1) return undefined;
-  return line + rest.slice(0, end + 2 + next).split("\n").length - 1;
+  const skipped = /^\/\*[\s\S]*?\*\/(?:\s|\/\/.*|\/\*[\s\S]*?\*\/)*/u.exec(
+    rest,
+  )?.[0];
+  if (skipped === undefined || skipped.length === rest.length) return undefined;
+  return line + skipped.split("\n").length - 1;
 }
 
 /** Finds sources through declaration maps, and links to them. */
