@@ -17,3 +17,16 @@ export interface BaseOptions<T = string, U = T[]> {
 
 export interface Defaults extends BaseOptions {}
 export interface PartialDefaults extends BaseOptions<boolean> {}
+
+export declare class Conditional<T> {
+  field: T extends [T, infer T] ? T : never;
+}
+export declare class Instantiated extends Conditional<string> {}
+
+export interface Callbacks<T> {
+  /** @param value The first's. */
+  first: T;
+  /** @param value The second's. */
+  second: T;
+}
+export interface Handlers extends Callbacks<(value: number) => void> {}

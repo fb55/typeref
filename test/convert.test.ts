@@ -62,6 +62,57 @@ describe("generic inheritance", () => {
     ]);
     expect(method.returns).toStrictEqual(methodT);
   });
+
+  it("leaves names in the clause that infers them to the outer scope", () => {
+    const string = { type: "intrinsic", name: "string" };
+    expect(query(project, "Instantiated.field").type).toMatchObject({
+      type: "conditional",
+      checkType: string,
+      extendsType: {
+        elements: [{ type: string }, { type: { type: "infer", name: "T" } }],
+      },
+      trueType: { type: "reference", name: "T", typeParameter: true },
+    });
+  });
+
+  it("uses defaults from any of the merged declarations", () => {
+    // Not a fixture: printing the merged declarations gives both the default.
+    const directory = mkdtempSync(join(tmpdir(), "typeref-convert-"));
+    try {
+      const file = join(directory, "index.d.ts");
+      writeFileSync(
+        file,
+        `export interface Merged<T> { field: T }
+        export interface Merged<T = string> { list: T }
+        export interface Defaults extends Merged {}`,
+      );
+      const merged = convert({
+        name: "p",
+        entryPoints: [{ name: "p", file }],
+        roots: [directory],
+      });
+      const string = { type: "intrinsic", name: "string" };
+      expect([
+        query(merged, "Defaults.field").type,
+        query(merged, "Defaults.list").type,
+      ]).toStrictEqual([string, string]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("gives each use of an argument its own descriptions", () => {
+    const descriptions = ["Handlers.first", "Handlers.second"].map((name) => {
+      const { type } = query(project, name);
+      return type?.type === "function"
+        ? type.signature.parameters[0].comment
+        : undefined;
+    });
+    expect(descriptions).toMatchObject([
+      [{ text: "The first's." }],
+      [{ text: "The second's." }],
+    ]);
+  });
 });
 
 describe("syntax errors", () => {

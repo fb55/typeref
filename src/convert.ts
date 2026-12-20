@@ -125,8 +125,11 @@ interface MemberGroup {
 interface Context {
   containers: Node[];
   typeParameters: string[];
-  /** Arguments for the type parameters of an inherited member's base. */
-  typeArguments?: ReadonlyMap<string, Type>;
+  /**
+   * Arguments for the type parameters of an inherited member's base,
+   * converted afresh for each use, as comments describe what they hold.
+   */
+  typeArguments?: ReadonlyMap<string, () => Type>;
 }
 
 interface FunctionLike {
@@ -168,6 +171,16 @@ function keyName(
     return `[${node.property.name}]`;
   }
   return `[${textOf(file, node)}]`;
+}
+
+/**
+ * @param node A declaration.
+ * @returns The type parameters it declares, if it can declare any.
+ */
+function typeParametersOf(node: Node): TSTypeParameterDeclaration | undefined {
+  return "typeParameters" in node
+    ? (node.typeParameters ?? undefined)
+    : undefined;
 }
 
 /**
@@ -1324,8 +1337,9 @@ class Converter {
     }
     if (symbol.kind !== "declaration" || seen.has(symbol.nodes[0])) return [];
     seen.add(symbol.nodes[0]);
-    const argumentsInScope = typeArguments?.params.map((type) =>
-      this.type(file, type),
+    const outer = this.context;
+    const argumentsInScope = typeArguments?.params.map(
+      (type) => () => this.within(outer, () => this.type(file, type)),
     );
     const groups = new Map<string, MemberGroup>();
     const inherited: MemberGroup[] = [];
@@ -1349,7 +1363,7 @@ class Converter {
         continue;
       }
       const parameters = node.typeParameters?.params ?? [];
-      const substitutions = new Map<string, Type>();
+      const substitutions = new Map<string, () => Type>();
       const context: Context = {
         containers: symbol.containers,
         typeParameters: parameters.map((parameter) => parameter.name.name),
@@ -1357,10 +1371,18 @@ class Converter {
       };
       this.within(context, () => {
         for (const [index, parameter] of parameters.entries()) {
+          // Any of the merged declarations can give the default.
+          const fallback = symbol.nodes
+            .map(
+              (other) =>
+                typeParametersOf(other)?.params[index]?.default ?? undefined,
+            )
+            .find((type) => type !== undefined);
           const argument =
             argumentsInScope?.[index] ??
-            (parameter.default
-              ? this.type(symbol.file, parameter.default)
+            (fallback
+              ? () =>
+                  this.within(context, () => this.type(symbol.file, fallback))
               : undefined);
           if (argument) substitutions.set(parameter.name.name, argument);
         }
@@ -1837,7 +1859,7 @@ class Converter {
       case "TSTypeReference": {
         if (node.typeName.type === "Identifier") {
           const argument = this.context.typeArguments?.get(node.typeName.name);
-          if (argument) return argument;
+          if (argument) return argument();
         }
         const reference: Type = {
           type: "reference",
@@ -1921,9 +1943,8 @@ class Converter {
         return {
           type: "conditional",
           checkType: this.type(file, node.checkType),
-          extendsType: this.withTypeParameters(inferred, () =>
-            this.type(file, node.extendsType),
-          ),
+          // Names inferred are not in scope in the clause that infers them.
+          extendsType: this.type(file, node.extendsType),
           trueType: this.withTypeParameters(inferred, () =>
             this.type(file, node.trueType),
           ),
