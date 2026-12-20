@@ -515,6 +515,10 @@ header .kind {
   gap: 0.25rem 1rem;
   margin-bottom: 0.75rem;
 }
+/* Long names wrap instead of widening narrow pages. */
+.member-header > * {
+  min-width: 0;
+}
 .member-name {
   margin: 0;
   font: 600 1.25rem/1.25 var(--mono);
