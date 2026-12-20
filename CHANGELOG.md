@@ -1,15 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
+- A type and a value sharing a name, such as an interface and a variable, or a
+  function and a namespace, get a page each instead of one hiding the other.
+  Type references link to the type's page, `typeof` to the value's, and
+  `symbols.json` keeps the URLs names had before. Pages for the side that was
+  hidden are new, for example `variables/I.html` next to `interfaces/I.html`.
+- Declaration files using `export =` are documented: the assigned function,
+  class, interface or namespace, at TypeDoc's `export_` paths.
+- Inherited members show the type arguments supplied to their base class or
+  interface: a field inherited from `Base<string>` is a `string`, not a `T`.
+- Links to Node.js's classes land on their sections
+  (`stream.html#class-streamtransform`), and classes extending them, also
+  through other classes, say that Node.js documents the members they inherit.
 - The navigation links to `hierarchy.html` and marks the module or namespace a
   page is in, and search results name the modules of projects with several.
-- Inherited members show the type arguments supplied to their base class or interface.
-- Links to Node.js's classes land on their sections (`stream.html#class-streamtransform`),
-  and classes extending them, also through other classes, say that Node.js
-  documents the members they inherit.
-- Document CommonJS declarations exposed through `export =`.
-- Merged type and value declarations get their own pages and links.
 
 ## 0.3.2
 
