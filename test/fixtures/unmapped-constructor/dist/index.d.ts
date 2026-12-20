@@ -10,4 +10,11 @@ export declare class Derived extends Base {
   /** A method. */
   method(): boolean;
 }
+export declare class Spaced extends Base {
+  private ready;
+  /**
+   * Separated from its comment.
+   */
+  constructor();
+}
 //# sourceMappingURL=index.d.ts.map

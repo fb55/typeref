@@ -16,3 +16,15 @@ export class Derived extends Base {
     return this.ready;
   }
 }
+
+export class Spaced extends Base {
+  private ready = false;
+
+  /**
+   * Separated from its comment.
+   */
+
+  constructor() {
+    super(2);
+  }
+}

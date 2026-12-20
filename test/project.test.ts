@@ -105,17 +105,19 @@ describe("loadProject", () => {
 
   it("places declarations without mappings, as TypeScript 6 leaves constructors after property initializers, by their comments", () => {
     const project = loadProject(join(fixtures, "unmapped-constructor"));
-    const derived = project.modules[0].children!.find(
-      (child) => child.name === "Derived",
-    )!;
-    expect(
-      ["constructor", "method"].map(
-        (name) =>
-          derived.children!.find((child) => child.name === name)!.sources,
-      ),
-    ).toStrictEqual([
+    const member = (parent: string, name: string): unknown =>
+      project.modules[0]
+        .children!.find((child) => child.name === parent)!
+        .children!.find((child) => child.name === name)!.sources;
+    expect([
+      member("Derived", "constructor"),
+      member("Derived", "method"),
+      // Blank lines between comments and declarations are dropped in `.d.ts`.
+      member("Spaced", "constructor"),
+    ]).toStrictEqual([
       [{ file: "index.ts", line: 10 }],
       [{ file: "index.ts", line: 15 }],
+      [{ file: "index.ts", line: 27 }],
     ]);
   });
 

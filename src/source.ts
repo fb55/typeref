@@ -22,6 +22,28 @@ interface Repository {
   revision: string;
 }
 
+/**
+ * @param text A source file.
+ * @param line The line of a block comment's start, starting at 0.
+ * @param column The column of its start.
+ * @returns The line of what follows the comment, starting at 0; `undefined`
+ *   without a block comment there, or anything after it.
+ */
+function afterComment(
+  text: string,
+  line: number,
+  column: number,
+): number | undefined {
+  const lines = text.split("\n");
+  const rest = [lines[line]?.slice(column), ...lines.slice(line + 1)].join(
+    "\n",
+  );
+  const end = rest.startsWith("/*") ? rest.indexOf("*/", 2) : -1;
+  const next = end === -1 ? -1 : rest.slice(end + 2).search(/\S/u);
+  if (next === -1) return undefined;
+  return line + rest.slice(0, end + 2 + next).split("\n").length - 1;
+}
+
 /** Finds sources through declaration maps, and links to them. */
 export class Sources {
   private readonly maps = new Map<string, TraceMap | undefined>();
@@ -50,8 +72,7 @@ export class Sources {
    * @param column The column, starting at 0.
    * @param lastLine The declaration's last line, to look for a mapping until.
    * @param commentLine The first line of the declaration's comment, if it has
-   *   one: comments are copied as they are, so the declaration is as far
-   *   below its comment in the source.
+   *   one, to place declarations by when they have no mappings.
    * @returns The source file and line (starting at 1); the declaration file's
    *   when it has no map.
    */
@@ -84,16 +105,19 @@ export class Sources {
         return { file: fileURLToPath(source), line: best[2] + 1 };
       }
       // TypeScript 6 leaves some declarations unmapped, such as constructors
-      // after property initializers: their comments are mapped.
+      // after property initializers: their comments are mapped, and the
+      // declarations follow them in the source.
       if (commentLine !== undefined) {
         const [comment] = segmentsOf(commentLine) ?? [];
         const source =
           comment === undefined ? undefined : map.resolvedSources[comment[1]];
         if (comment !== undefined && source?.startsWith("file:") === true) {
-          return {
-            file: fileURLToPath(source),
-            line: comment[2] + 1 + line - commentLine,
-          };
+          const path = fileURLToPath(source);
+          const text =
+            map.sourcesContent?.[comment[1]] ??
+            (existsSync(path) ? readFileSync(path, "utf8") : "");
+          const after = afterComment(text, comment[2], comment[3]);
+          if (after !== undefined) return { file: path, line: after + 1 };
         }
       }
     }
