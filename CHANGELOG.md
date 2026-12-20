@@ -5,6 +5,9 @@
 - The navigation links to `hierarchy.html` and marks the module or namespace a
   page is in, and search results name the modules of projects with several.
 - Inherited members show the type arguments supplied to their base class or interface.
+- Links to Node.js's classes land on their sections (`stream.html#class-streamtransform`),
+  and classes extending them, also through other classes, say that Node.js
+  documents the members they inherit.
 
 ## 0.3.2
 
