@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -29,6 +29,35 @@ describe("Sources", () => {
     expect(url).toBe(
       blob === undefined ? undefined : `${blob}/${revision}/src/a%20b.ts#L3`,
     );
+  });
+
+  it("places unmapped declarations by their comments in each map's sources", () => {
+    const root = mkdtempSync(join(tmpdir(), "typeref-"));
+    const sources = new Sources();
+    // Two maps of the same missing source, the second with its content.
+    const located = [undefined, "/** c */\n\nx = 1;\n"].map(
+      (content, index) => {
+        const file = join(root, `${index}.d.ts`);
+        writeFileSync(file, "/** c */\nx;\n");
+        writeFileSync(
+          `${file}.map`,
+          JSON.stringify({
+            version: 3,
+            sources: ["missing.ts"],
+            sourcesContent: content === undefined ? undefined : [content],
+            names: [],
+            mappings: "AAAA;",
+          }),
+        );
+        const { file: path, line } = sources.locate(file, 1, 0, 1, 0);
+        return { file: path.slice(root.length + 1), line };
+      },
+    );
+    rmSync(root, { recursive: true });
+    expect(located).toStrictEqual([
+      { file: "0.d.ts", line: 2 },
+      { file: "missing.ts", line: 3 },
+    ]);
   });
 
   it("links no installed dependencies", () => {
