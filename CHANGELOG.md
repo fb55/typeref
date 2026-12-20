@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - Constructors that TypeScript 6 leaves out of declaration maps, those after
   property initializers, link to their source rather than the `.d.ts` file.
