@@ -1,15 +1,4 @@
-// Keep authored links and labels readable when the page policy blocks a remote image.
-for (const image of document.images) {
-  if (
-    /^https?:/u.test(image.src) &&
-    new URL(image.src).origin !== location.origin
-  ) {
-    image.hidden = true;
-    image.after(image.alt);
-  }
-}
-
-// Search and the table of contents' current section.
+// Search, the `/` shortcut, and the table of contents' current section.
 const { base } = document.body.dataset;
 /** @type {HTMLDialogElement} */
 const dialog = document.querySelector("#Search-Dialog");
