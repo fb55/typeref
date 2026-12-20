@@ -422,10 +422,15 @@ class MarkdownWriter {
               printer
                 .typeParameters(declaration.typeParameters)
                 .punctuation(" = ");
-            } else {
-              printer.punctuation(": ");
+              if (declaration.type) printer.type(declaration.type);
+            } else if (declaration.type) {
+              printer.punctuation(": ").type(declaration.type);
+            } else if (declaration.defaultValue !== undefined) {
+              printer.punctuation(" = ").tokens.push({
+                kind: "literal",
+                text: declaration.defaultValue,
+              });
             }
-            if (declaration.type) printer.type(declaration.type);
             printer.punctuation(";");
           }),
           ...definedIn(declaration.sources),

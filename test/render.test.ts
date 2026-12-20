@@ -208,6 +208,25 @@ describe("renderMarkdown of special cases", () => {
 });
 
 describe("renderHtml", () => {
+  it("shows the values of constants declared without types", async () => {
+    const project = fixture(["round10-helpers"]);
+    const files = await renderHtml(project);
+    expect(files.get("variables/helper.html")).toContain(
+      '<span class="n">helper</span> = <span class="l">1</span>',
+    );
+    expect(renderMarkdown(project).get("variables/helper.md")).toContain(
+      "const helper = 1;",
+    );
+  });
+
+  it("gives pages at the root a base URL that resolves to the site", async () => {
+    const files = await renderHtml(fixture(["classes"]));
+    expect([
+      files.get("index.html")!.includes('<body data-base="./">'),
+      files.get("classes/Base.html")!.includes('<body data-base="../">'),
+    ]).toStrictEqual([true, true]);
+  });
+
   it("keeps members' IDs apart from the layout's", async () => {
     const files = await renderHtml(fixture(["rendering"]));
     const page = files.get("interfaces/Layout.html")!;

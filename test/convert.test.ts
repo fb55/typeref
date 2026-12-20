@@ -2,9 +2,33 @@
  * Declaration files to the model. Some cases follow TypeDoc's behavior tests
  * (`src/test/behavior.c2.test.ts`, Apache-2.0).
  */
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
+import { convert } from "../src/convert.ts";
 import { fixture, query } from "./helpers.ts";
+
+describe("syntax errors", () => {
+  it("fail the conversion instead of dropping declarations", () => {
+    const directory = mkdtempSync(join(tmpdir(), "typeref-convert-"));
+    try {
+      const file = join(directory, "index.d.ts");
+      writeFileSync(file, "export interface Foo { bar():");
+      expect(() =>
+        convert({
+          name: "p",
+          entryPoints: [{ name: "p", file }],
+          roots: [directory],
+        }),
+      ).toThrow(`${file}:1:30`);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("exports", () => {
   const project = fixture(["exports"]);
