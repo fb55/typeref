@@ -9,7 +9,13 @@
  */
 import GithubSlugger, { slug as toSlug } from "github-slugger";
 
-import type { Declaration, Kind, Project } from "../model.ts";
+import {
+  compareDeclarations,
+  mergedRank,
+  type Declaration,
+  type Kind,
+  type Project,
+} from "../model.ts";
 import type { SymbolIndex } from "../symbols.ts";
 import { PageAnchors } from "./anchors.ts";
 import { isCategorized, sections, type Section } from "./shared.ts";
@@ -77,6 +83,17 @@ export function topLevel(project: Project): Declaration[] {
   return project.modules.length === 1
     ? (project.modules[0].children ?? [])
     : project.modules;
+}
+
+/**
+ * @param left A declaration.
+ * @param right Another declaration.
+ * @returns Their order: static members first.
+ */
+function staticFirst(left: Declaration, right: Declaration): number {
+  return (
+    Number(right.flags.static ?? false) - Number(left.flags.static ?? false)
+  );
 }
 
 /**
@@ -326,23 +343,57 @@ export class Router {
    */
   symbolIndex(): SymbolIndex {
     const symbols = new Map<string, string>();
-    const visit = (declaration: Declaration, prefix: string): void => {
-      const name = `${prefix}${declaration.name}`;
-      const url = this.url(declaration);
-      if (url !== undefined && !symbols.has(name)) symbols.set(name, url);
-      // `Class.member` is the static member, as in TypeDoc's references.
-      const children = [
-        ...(declaration.children ?? []),
-        ...objectMembers(declaration),
-      ].toSorted(
-        (left, right) =>
-          Number(right.flags.static ?? false) -
-          Number(left.flags.static ?? false),
+    // References rank as what they refer to.
+    const rank = (declaration: Declaration): number =>
+      mergedRank(
+        (declaration.kind === "Reference" && declaration.target !== undefined
+          ? this.byId.get(declaration.target)
+          : declaration
+        )?.kind ?? declaration.kind,
       );
-      for (const child of children) visit(child, `${name}.`);
+    // `Class.member` is the static member, as in TypeDoc's references.
+    // Declarations sharing a name, a type and a value, are indexed as typeref
+    // indexed them as one before they had pages of their own: as the one
+    // that ranks first, with the members of all, sorted as it sorted them.
+    const groups = (declarations: Declaration[]): Declaration[][] => {
+      const byName = new Map<string, Declaration[]>();
+      for (const declaration of declarations.toSorted(staticFirst)) {
+        const group = byName.get(declaration.name);
+        if (group) group.push(declaration);
+        else byName.set(declaration.name, [declaration]);
+      }
+      // Declarations typeref documented as one, of kinds it merged, are
+      // ranked among themselves; members keep their places.
+      const unmerged = mergedRank("Property");
+      return [...byName.values()].map((group) => {
+        const slots = group.flatMap((declaration, index) =>
+          rank(declaration) < unmerged ? [index] : [],
+        );
+        const ranked = slots
+          .map((index) => group[index])
+          .toSorted((left, right) => rank(left) - rank(right));
+        for (const [position, index] of slots.entries()) {
+          group[index] = ranked[position];
+        }
+        return group;
+      });
+    };
+    const visit = (group: Declaration[], prefix: string): void => {
+      const name = `${prefix}${group[0].name}`;
+      const url = group
+        .map((declaration) => this.url(declaration))
+        .find((candidate) => candidate !== undefined);
+      if (url !== undefined && !symbols.has(name)) symbols.set(name, url);
+      const own = group.flatMap((declaration) => declaration.children ?? []);
+      const children = [
+        // Each is sorted already; enums' members as they are declared.
+        ...(group.length > 1 ? own.toSorted(compareDeclarations) : own),
+        ...group.flatMap((declaration) => objectMembers(declaration)),
+      ];
+      for (const members of groups(children)) visit(members, `${name}.`);
     };
     for (const module of this.project.modules) {
-      for (const child of module.children ?? []) visit(child, "");
+      for (const group of groups(module.children ?? [])) visit(group, "");
     }
     return { version: 1, symbols: Object.fromEntries(symbols) };
   }

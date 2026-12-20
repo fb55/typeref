@@ -1,3 +1,4 @@
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, inject, it } from "vitest";
@@ -273,6 +274,175 @@ describe("renderHtml", () => {
     for (const [page, target] of links) {
       expect(files.get(page)).toContain(`href="${target}"`);
     }
+  });
+
+  it("documents the separate pages of merged type and value exports", async () => {
+    const files = await renderHtml(fixture(["merged-type-value"]));
+    expect(
+      [...files.keys()]
+        .filter((path) => /\/(?:I|Kind|merged(?:\.x)?)\.html$/u.test(path))
+        .toSorted(),
+    ).toStrictEqual([
+      "functions/merged.html",
+      "interfaces/I.html",
+      "modules/merged.html",
+      "types/Kind.html",
+      "variables/I.html",
+      "variables/Kind.html",
+      "variables/merged.x.html",
+    ]);
+    expect(files.get("types/Instance.html")).toContain(
+      'href="../interfaces/I.html"',
+    );
+    expect(files.get("types/Constructor.html")).toContain(
+      'href="../variables/I.html"',
+    );
+    expect(files.get("types/KindValue.html")).toContain(
+      'href="../variables/Kind.html"',
+    );
+    expect(files.get("types/MergedValue.html")).toContain(
+      'href="../functions/merged.html"',
+    );
+    expect(files.get("modules/merged.html")).toContain(
+      'href="../variables/merged.x.html"',
+    );
+    // Links find members of whichever declaration has them.
+    expect(files.get("types/Linked.html")).toContain(
+      'href="../variables/merged.x.html"',
+    );
+    // Also through re-exports and namespace imports.
+    expect(
+      files
+        .get("types/AliasLinked.html")!
+        .match(/variables\/merged\.x\.html/gu),
+    ).toHaveLength(2);
+    // Other projects link to what typeref documented the names as before.
+    expect(JSON.parse(files.get("symbols.json")!)).toMatchObject({
+      symbols: Object.fromEntries([
+        ["I", "interfaces/I.html"],
+        ["Kind", "variables/Kind.html"],
+        ["merged", "functions/merged.html"],
+        ["merged.x", "variables/merged.x.html"],
+        ["Alias", "variables/Kind.html"],
+        ["Box.value", "variables/Box.html#value"],
+        ["N.x", "classes/N.x.html"],
+        ["P.x", "interfaces/P.html#x"],
+        ["C.Tool", "classes/C.html#tool"],
+      ]),
+    });
+  });
+
+  it("splits only what it documents, as each use needs", async () => {
+    const directory = join(inject("fixtures"), "split-declarations");
+    const write = (path: string, text: string): string => {
+      const file = join(directory, path);
+      mkdirSync(join(file, ".."), { recursive: true });
+      writeFileSync(file, text);
+      return file;
+    };
+    try {
+      write(
+        "node_modules/dep/package.json",
+        '{ "name": "dep", "types": "index.d.ts" }',
+      );
+      write(
+        "node_modules/dep/index.d.ts",
+        "export interface D {}\nexport declare const D: {};",
+      );
+      write(
+        "impl.ts",
+        "export interface I { v: string }\nexport declare const I: { new (): I };\nexport interface N { n: string }\nexport declare namespace N { interface Nested { a: string } }",
+      );
+      const index = write(
+        "index.ts",
+        `export type { I, N } from "./impl";
+declare const Early: EarlyConstructor;
+interface Early { early: string }
+interface EarlyConstructor { new (): Early }
+declare const Alias: typeof Early;
+export declare class FromAlias extends Alias {}
+export { D } from "dep";
+export function over(value: string): void;
+export function over(value: number): void;
+export function over(value: unknown): void {}
+interface Base { inherited: string }
+interface BaseConstructor { new (): Base }
+declare const Base: BaseConstructor;
+export declare class Derived extends Base {}
+declare function factory(): void;
+declare namespace factory { const version: string }
+export declare function make(): typeof factory;
+export declare function merged(): void;
+export declare namespace merged { const x: number }`,
+      );
+      const other = write(
+        "other.ts",
+        "/** See {@link merged.x}. */\nexport type Linked = number;",
+      );
+      const project = convert({
+        name: "p",
+        entryPoints: [
+          { name: "index", file: index },
+          { name: "other", file: other },
+        ],
+        roots: [directory],
+        shouldDocumentUnexported: true,
+      });
+      const files = await renderHtml(project);
+      const children = project.modules[0].children ?? [];
+      const named = (name: string) =>
+        children.filter((child) => child.name === name);
+      const paths = [...files.keys()];
+      // `export type` exports only the interface.
+      expect
+        .soft(named("I").map((child) => child.kind))
+        .toStrictEqual(["Interface"]);
+      expect
+        .soft(
+          paths.filter(
+            (path) => path.includes("variables/") && path.endsWith(".I.html"),
+          ),
+        )
+        .toStrictEqual([]);
+      // Namespaces' types stay with them.
+      expect.soft(paths.some((path) => path.includes("N.Nested"))).toBe(true);
+      // Through \`typeof\`, whichever is declared first.
+      expect
+        .soft(named("FromAlias")[0]?.children?.map((child) => child.name))
+        .toContain("early");
+      // Dependencies' declarations are not split.
+      expect.soft(named("D")).toHaveLength(1);
+      // Implementations of overloads are not documented.
+      expect.soft(named("over")[0]?.signatures).toHaveLength(2);
+      // Classes extending a variable get its interface's members.
+      expect
+        .soft(named("Derived")[0]?.children?.map((child) => child.name))
+        .toContain("inherited");
+      // Declarations documented as they are used get both sides' pages.
+      expect
+        .soft(paths.filter((path) => /factory/u.test(path)).toSorted())
+        .toStrictEqual([
+          "functions/index.factory.html",
+          "modules/index.factory.html",
+          "variables/index.factory.version.html",
+        ]);
+      // Links from other modules find the side with the member.
+      expect
+        .soft(files.get("types/other.Linked.html"))
+        .toContain('href="../variables/index.merged.x.html"');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("indexes names that entry points share as the first does", async () => {
+    const files = await renderHtml(
+      fixture(["symbol-index-a", "symbol-index-b"]),
+    );
+    const { symbols } = JSON.parse(files.get("symbols.json")!) as {
+      symbols: Record<string, string>;
+    };
+    expect(symbols["Tool"]).toMatch(/^variables\//u);
   });
 
   it("shows the values of constants declared without types", async () => {

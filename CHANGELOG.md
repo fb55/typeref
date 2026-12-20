@@ -9,6 +9,7 @@
   and classes extending them, also through other classes, say that Node.js
   documents the members they inherit.
 - Document CommonJS declarations exposed through `export =`.
+- Merged type and value declarations get their own pages and links.
 
 ## 0.3.2
 

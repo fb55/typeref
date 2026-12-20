@@ -27,6 +27,7 @@ import { parseComment } from "./comment.ts";
 import { globalUrl } from "./globals.ts";
 import {
   compareDeclarations,
+  mergedRank,
   type Comment,
   type Declaration,
   type Kind,
@@ -233,6 +234,51 @@ function kindOf(nodes: Node[]): Kind | undefined {
   if (types.has("TSTypeAliasDeclaration")) return "TypeAlias";
   if (types.has("TSModuleDeclaration")) return "Namespace";
   return undefined;
+}
+
+/**
+ * @param symbol Declarations sharing an exported name.
+ * @returns The groups documented on separate pages.
+ */
+function splitSymbol(symbol: Declared): Declared[] {
+  const kind = kindOf(symbol.nodes);
+  // Interfaces merged into classes, and namespaces adding class or enum
+  // members, are documented with the class or enum.
+  if (symbol.nodes.length < 2 || kind === "Class" || kind === "Enum") {
+    return [symbol];
+  }
+  const kinds: Kind[] = [
+    "Interface",
+    "TypeAlias",
+    "Function",
+    "Variable",
+    "Namespace",
+  ];
+  return kinds.flatMap((part) => {
+    const nodes = symbol.nodes.filter((node) => kindOf([node]) === part);
+    return nodes.length > 0 ? [{ ...symbol, nodes }] : [];
+  });
+}
+
+/**
+ * @param part A group of {@link splitSymbol}.
+ * @returns Whether it is a value, not an interface or a type alias.
+ */
+function isValueSide(part: Declared): boolean {
+  const kind = kindOf(part.nodes);
+  return kind !== "Interface" && kind !== "TypeAlias";
+}
+
+/**
+ * @param symbol A referenced symbol.
+ * @param isValue Whether the reference is to the value, as in `typeof X`.
+ * @returns The group that the reference points to.
+ */
+function symbolInSpace(symbol: Symbol, isValue: boolean): Symbol {
+  if (symbol.kind !== "declaration" || symbol.nodes.length < 2) return symbol;
+  return (
+    splitSymbol(symbol).find((part) => isValueSide(part) === isValue) ?? symbol
+  );
 }
 
 /**
@@ -514,6 +560,8 @@ class Converter {
     module: Module;
     /** Whether to document the symbol if it is used but not exported. */
     shouldDocument: boolean;
+    /** Of a type and a value sharing the name, whether the value is meant. */
+    isValue?: boolean;
   }[] = [];
   /**
    * Comments to parse once every declaration is converted, by what they
@@ -587,9 +635,10 @@ class Converter {
         symbol,
         module,
         shouldDocument,
+        isValue,
       } of this.pending.splice(0)) {
         this.module = module;
-        const target = this.targetOf(symbol, shouldDocument);
+        const target = this.targetOf(symbol, shouldDocument, isValue);
         if (target) holder.target = target;
       }
     }
@@ -786,10 +835,31 @@ class Converter {
       });
     }
     // A declaration exported under several names is documented under its own.
-    const declared = symbols.toSorted(
-      ([nameA, symbolA], [nameB, symbolB]) =>
-        Number(symbolB?.name === nameB) - Number(symbolA?.name === nameA),
-    );
+    // Of dependencies, what they document; of `export type`, the types.
+    const declared = symbols
+      .flatMap<(typeof symbols)[number]>(([name, symbol]) => {
+        if (
+          symbol?.kind !== "declaration" ||
+          !this.isDocumented(symbol.file.path)
+        ) {
+          return [[name, symbol] as const];
+        }
+        const parts = splitSymbol(symbol);
+        // Namespaces keep the types they export usable: `N.Nested`.
+        const types = parts.filter(
+          (part) => !isValueSide(part) || kindOf(part.nodes) === "Namespace",
+        );
+        return (
+          this.program.isTypeOnlyExport(file, name, containers) &&
+          types.length > 0
+            ? types
+            : parts
+        ).map((part) => [name, part] as const);
+      })
+      .toSorted(
+        ([nameA, symbolA], [nameB, symbolB]) =>
+          Number(symbolB?.name === nameB) - Number(symbolA?.name === nameA),
+      );
     for (const [name, symbol] of declared) {
       if (symbol?.kind !== "declaration" && symbol?.kind !== "builtin") {
         continue;
@@ -873,11 +943,14 @@ class Converter {
    * @param symbol The symbol.
    * @param shouldDocument Whether to document a top-level declaration of the
    *   project that is not exported (in the current module).
+   * @param isValue Of a type and a value sharing the name, whether the value
+   *   is meant; by default, the one declared first.
    * @returns The target, or `undefined` if there is nothing to link to.
    */
   private targetOf(
     symbol: Symbol,
     shouldDocument: boolean,
+    isValue?: boolean,
   ): Target | undefined {
     if (symbol.kind === "global") {
       const url = globalUrl(symbol.name);
@@ -909,7 +982,13 @@ class Converter {
       const namespace = this.namespaces.get(symbol.file);
       return namespace && { kind: "declaration", id: namespace.id };
     }
-    const existing = this.declarations.get(symbol.nodes[0]);
+    const [meant] = (
+      isValue === undefined
+        ? symbol
+        : (splitSymbol(symbol).find((part) => isValueSide(part) === isValue) ??
+          symbol)
+    ).nodes as [Node];
+    const existing = this.declarations.get(meant);
     if (existing) return { kind: "declaration", id: existing.id };
     if (!this.isDocumented(symbol.file.path)) {
       return this.externalTarget(symbol);
@@ -919,10 +998,14 @@ class Converter {
     const isTopLevel =
       declaredNames(node).length > 0 || node.type === "VariableDeclarator";
     if (!shouldDocument || !isTopLevel) return undefined;
-    const declaration = this.convertSymbol(symbol, symbol.name);
-    if (!declaration) return undefined;
-    this.adopt(this.module, declaration);
-    return { kind: "declaration", id: declaration.id };
+    // A type and a value sharing the name are documented together.
+    for (const part of splitSymbol(symbol)) {
+      if (this.declarations.has(part.nodes[0])) continue;
+      const declaration = this.convertSymbol(part, part.name);
+      if (declaration) this.adopt(this.module, declaration);
+    }
+    const declaration = this.declarations.get(meant);
+    return declaration && { kind: "declaration", id: declaration.id };
   }
 
   /**
@@ -1012,6 +1095,7 @@ class Converter {
       case "TSDeclareFunction":
       case "FunctionDeclaration": {
         declaration.signatures = nodes
+          // Not the implementation of overloads in `.ts` files.
           .filter((node) => node.type === main.type)
           // Signatures are named as exported: `export { impl as name }`.
           .map((node) =>
@@ -1077,6 +1161,7 @@ class Converter {
       expression: Node;
       typeArguments: TSTypeParameterInstantiation | null | undefined;
       isExtends: boolean;
+      isValue?: boolean;
       /** Interfaces merged into a class add their bases' members as its own. */
       isMerged?: boolean;
     }[] = [];
@@ -1102,6 +1187,7 @@ class Converter {
             expression: node.superClass,
             typeArguments: node.superTypeArguments,
             isExtends: true,
+            isValue: true,
           });
         }
         for (const clause of node.implements ?? []) {
@@ -1174,7 +1260,12 @@ class Converter {
       if (seen.has(key)) continue;
       seen.add(key);
       const type = this.within(context, () =>
-        this.heritageType(file, clause.expression, clause.typeArguments),
+        this.heritageType(
+          file,
+          clause.expression,
+          clause.typeArguments,
+          clause.isValue,
+        ),
       );
       if (clause.isExtends) (declaration.extends ??= []).push(type);
       else (declaration.implements ??= []).push(type);
@@ -1184,6 +1275,7 @@ class Converter {
           clause.expression,
           new Set(),
           clause.typeArguments,
+          clause.isValue,
         ),
       );
       for (const base of bases) {
@@ -1272,6 +1364,7 @@ class Converter {
    * @param node The clause's expression or type.
    * @param seen Declarations already visited, against cycles.
    * @param typeArguments The arguments supplied to a base by the clause.
+   * @param isValue Whether this is a class extends expression.
    * @returns The members, grouped by name.
    */
   private baseMembers(
@@ -1279,6 +1372,7 @@ class Converter {
     node: Node,
     seen: Set<Node>,
     typeArguments?: TSTypeParameterInstantiation | null,
+    isValue = false,
   ): MemberGroup[] {
     switch (node.type) {
       case "TSIntersectionType": {
@@ -1301,9 +1395,16 @@ class Converter {
       case "Identifier":
       case "MemberExpression":
       case "TSQualifiedName": {
-        const symbol = this.resolveName(file, node);
+        // Of a type and a value, a value's members are those of both, as an
+        // interface gives those of the instances a variable constructs.
+        const symbol = this.resolveName(file, node, isValue);
         return symbol
-          ? this.symbolMembers(symbol, seen, file, typeArguments)
+          ? this.symbolMembers(
+              isValue ? symbol : symbolInSpace(symbol, false),
+              seen,
+              file,
+              typeArguments,
+            )
           : [];
       }
       default: {
@@ -1465,6 +1566,7 @@ class Converter {
                 node.superClass,
                 seen,
                 node.superTypeArguments,
+                true,
               ),
             );
           }
@@ -1825,13 +1927,14 @@ class Converter {
     file: SourceFile,
     expression: Node,
     typeArguments: TSTypeParameterInstantiation | null | undefined,
+    isValue = false,
   ): Type {
     const reference: Type = {
       type: "reference",
       name: textOf(file, expression),
     };
-    const symbol = this.resolveName(file, expression);
-    if (symbol) this.link(reference, symbol);
+    const symbol = this.resolveName(file, expression, isValue);
+    if (symbol) this.link(reference, symbol, isValue);
     if (typeArguments) {
       reference.typeArguments = typeArguments.params.map((type) =>
         this.type(file, type),
@@ -1884,8 +1987,13 @@ class Converter {
    *
    * @param holder The reference.
    * @param symbol The symbol.
+   * @param isValue Whether the reference is to the value.
    */
-  private link(holder: { target?: Target }, symbol: Symbol): void {
+  private link(
+    holder: { target?: Target },
+    symbol: Symbol,
+    isValue = false,
+  ): void {
     if (symbol.kind === "global" || symbol.kind === "builtin") {
       const target = this.targetOf(symbol, false);
       if (target) holder.target = target;
@@ -1895,6 +2003,7 @@ class Converter {
         symbol,
         module: this.module,
         shouldDocument: this.options.shouldDocumentUnexported === true,
+        isValue,
       });
     }
   }
@@ -2050,7 +2159,7 @@ class Converter {
           name: textOf(file, node.exprName),
         };
         const symbol = this.resolveName(file, node.exprName, true);
-        if (symbol) this.link(result, symbol);
+        if (symbol) this.link(result, symbol, true);
         if (node.typeArguments) {
           result.typeArguments = node.typeArguments.params.map((type) =>
             this.type(file, type),
@@ -2132,7 +2241,7 @@ class Converter {
         module: source.replace(/^node:/u, ""),
       };
     }
-    if (symbol) this.link(reference, symbol);
+    if (symbol) this.link(reference, symbol, kind === "query");
     if (node.typeArguments) {
       reference.typeArguments = node.typeArguments.params.map((type) =>
         this.type(file, type),
@@ -2466,6 +2575,40 @@ class Converter {
   }
 
   /**
+   * @param candidates Declarations with a name, such as a function and the
+   *   namespace merged into it, or references to them.
+   * @param member The name looked up in it next, if any.
+   * @returns The first that has the member, or else the first.
+   */
+  private withMember(
+    candidates: Declaration[],
+    member: string | undefined,
+  ): Declaration | undefined {
+    const resolve = (candidate: Declaration): Declaration | undefined =>
+      candidate.kind === "Reference" && candidate.target !== undefined
+        ? this.byId.get(candidate.target)
+        : candidate;
+    // In the order typeref chose one by when it documented them as one.
+    const ranked = candidates.toSorted(
+      (left, right) =>
+        mergedRank(resolve(left)?.kind ?? left.kind) -
+        mergedRank(resolve(right)?.kind ?? right.kind),
+    );
+    const parent =
+      member === undefined
+        ? undefined
+        : ranked.find((candidate) => {
+            const scope = resolve(candidate);
+            return (
+              scope?.children ??
+              (scope && objectMembers(scope)) ??
+              []
+            ).some((child) => child.name === member);
+          });
+    return parent ?? ranked[0];
+  }
+
+  /**
    * Resolves the target of a `{@link}`: a URL, or a name as TypeDoc's
    * declaration references write it (`Foo.bar`, `Foo#bar`, `module!Foo`).
    *
@@ -2534,12 +2677,18 @@ class Converter {
     const names = [...rest];
     let found: Declaration | undefined;
     for (const children of scopes) {
-      found ??= children.find((child) => child.name === first);
+      found ??= this.withMember(
+        children.filter((child) => child.name === first),
+        rest[0],
+      );
     }
     if (!found && source === undefined) {
       const symbol = this.program.getLocal(file, first);
       if (symbol.kind === "declaration") {
-        found = this.declarations.get(symbol.nodes[0]);
+        found = this.withMember(
+          symbol.nodes.flatMap((node) => this.declarations.get(node) ?? []),
+          rest[0],
+        );
       }
       // Members of Node.js's modules (`stream.Readable`) are on their pages.
       if (!found && (rest.length === 0 || symbol.kind === "builtin")) {
@@ -2558,7 +2707,10 @@ class Converter {
         while (member && !found && names.length > 0) {
           member = this.program.getMember(member, names.shift()!);
           if (member?.kind === "declaration") {
-            found = this.declarations.get(member.nodes[0]);
+            found = this.withMember(
+              member.nodes.flatMap((node) => this.declarations.get(node) ?? []),
+              names[0],
+            );
           }
         }
         const target =
@@ -2568,7 +2720,16 @@ class Converter {
         if (target) return target;
       }
       // Names not declared where the comment is are looked up anywhere.
-      if (symbol.kind === "global") found ??= this.byName.get(first);
+      // Of a type and a value sharing the name, the one with the member.
+      if (symbol.kind === "global" && !found) {
+        const global = this.byName.get(first);
+        const siblings =
+          global &&
+          this.parents
+            .get(global)
+            ?.children?.filter((child) => child.name === first);
+        found = this.withMember(siblings ?? (global ? [global] : []), rest[0]);
+      }
     }
     const skipped = rest.length - names.length;
     for (const [index, name] of names.entries()) {
@@ -2581,8 +2742,12 @@ class Converter {
       const isStatic = separators[skipped + index] === ".";
       const candidates = children?.filter((child) => child.name === name) ?? [];
       found =
-        candidates.find((child) => Boolean(child.flags.static) === isStatic) ??
-        candidates[0];
+        this.withMember(
+          candidates.filter(
+            (child) => Boolean(child.flags.static) === isStatic,
+          ),
+          names[index + 1],
+        ) ?? this.withMember(candidates, names[index + 1]);
     }
     if (found?.kind === "Reference" && found.target !== undefined) {
       return { kind: "declaration", id: found.target };

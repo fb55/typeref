@@ -73,6 +73,16 @@ const normalize = (text: string): string =>
         `{ ${members.slice(2, -2).split("; ").toSorted().join("; ")} }`,
     );
 
+const declarationKinds: Partial<Record<Node["type"], Declaration["kind"]>> = {
+  ClassDeclaration: "Class",
+  TSInterfaceDeclaration: "Interface",
+  TSEnumDeclaration: "Enum",
+  TSDeclareFunction: "Function",
+  VariableDeclarator: "Variable",
+  TSTypeAliasDeclaration: "TypeAlias",
+  TSModuleDeclaration: "Namespace",
+};
+
 describe("round trip", () => {
   it.each(names)(
     "prints the declarations of %s as they are written",
@@ -143,11 +153,15 @@ describe("round trip", () => {
               statement.type === "ExportDefaultDeclaration"
                 ? ["default"]
                 : [name, ...(aliases.get(name) ?? [])];
-            const declaration = children.find(
+            const candidates = children.filter(
               (child) =>
                 exportedNames.includes(child.name) &&
                 child.kind !== "Reference",
             );
+            const declaration =
+              candidates.find(
+                (child) => child.kind === declarationKinds[inner.type],
+              ) ?? candidates.at(0);
             if (declaration) top(inner, node, declaration, name);
             else if (statement !== node || areExported) written.push(name);
           }
