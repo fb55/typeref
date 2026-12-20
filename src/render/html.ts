@@ -210,6 +210,8 @@ class HtmlWriter {
   >();
   private inReadme = false;
   private hasReadmeTitle = false;
+  /** The README page's link to the API, until its title row takes it. */
+  private browseLink: Element | undefined;
   private readonly hasReadme: boolean;
   private hasHierarchy = false;
   /** The members documented on the current page. */
@@ -289,6 +291,7 @@ class HtmlWriter {
       this.readmeHeadings.length = 0;
       this.outline.length = 0;
       this.hasReadmeTitle = false;
+      this.browseLink = undefined;
       this.indexSections.clear();
       this.rendered.clear();
       this.sectionAnchors.clear();
@@ -296,6 +299,11 @@ class HtmlWriter {
       let content: Result;
       if (page.kind === "readme") {
         title = "Overview";
+        this.browseLink = h(
+          "a.browse",
+          { href: this.url(this.router.indexUrl) },
+          "Browse API",
+        );
         content = h(
           "article.readme",
           this.readme(this.project.readme ?? "", this.project.readmeUrl),
@@ -382,13 +390,27 @@ class HtmlWriter {
     if (this.inReadme && node.depth === 2 && label) {
       this.outline.push({ element: heading, label });
     }
-    if (github === id) return heading;
+    if (github === id) return this.titleRow(heading);
     if (this.inReadme) {
       this.readmeHeadings.push({ element: heading, id, github });
     } else {
       this.addAlias(heading, github);
     }
-    return heading;
+    return this.titleRow(heading);
+  }
+
+  /**
+   * @param heading A heading.
+   * @returns The heading; the README's title shares its row with the link to
+   *   the API.
+   */
+  private titleRow(heading: Element): Element {
+    if (!this.inReadme || heading.tagName !== "h1" || !this.browseLink) {
+      return heading;
+    }
+    const row = h("div.overview", heading, this.browseLink);
+    this.browseLink = undefined;
+    return row;
   }
 
   /**
@@ -617,17 +639,13 @@ class HtmlWriter {
                 h(
                   "main#Main-Content",
                   { tabindex: "-1" },
-                  page.kind === "readme"
-                    ? h(
-                        "div.overview",
-                        this.hasReadmeTitle ? undefined : h("h1", project.name),
-                        h(
-                          "a",
-                          { href: this.url(this.router.indexUrl) },
-                          "Browse API",
-                        ),
-                      )
-                    : undefined,
+                  // Unless the README's title took it.
+                  this.browseLink &&
+                    h(
+                      "div.overview",
+                      this.hasReadmeTitle ? undefined : h("h1", project.name),
+                      this.browseLink,
+                    ),
                   content,
                 ),
               ),

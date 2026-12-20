@@ -210,19 +210,6 @@ p {
   white-space: nowrap;
 }
 
-.project::before {
-  content: "";
-  display: inline-block;
-  vertical-align: middle;
-  margin-inline-end: 0.65rem;
-  background: #00685f
-    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='none' stroke='white' stroke-width='1.8' stroke-linejoin='round' d='M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14'/></svg>")
-    center/1.35rem no-repeat;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 0.55rem;
-}
-
 .version {
   color: var(--muted);
   font-weight: 400;
@@ -334,6 +321,11 @@ main:focus {
 /* Reading lines stay short however wide the page is. */
 main :is(p, li, dd, blockquote) {
   max-inline-size: 72ch;
+}
+
+/* Centred README blocks centre their short lines in the page. */
+main :is(p, li, dd, blockquote):is([align="center"], [align="center"] *) {
+  margin-inline: auto;
 }
 
 /* Above the page, the contents stay in reach under the header. */
@@ -1581,13 +1573,18 @@ a {
   margin-bottom: 1.25rem;
 }
 
+/* Without a title beside it, the link keeps to the end of the row. */
+.browse:only-child {
+  margin-inline-start: auto;
+}
+
 .overview h1 {
   margin: 0;
   font-size: clamp(1.5rem, 6cqi, 2.25rem);
   letter-spacing: -0.04em;
 }
 
-.overview a {
+.browse {
   display: flex;
   gap: 0.6rem;
   align-items: center;
@@ -1600,13 +1597,13 @@ a {
   font-weight: 600;
 }
 
-.overview a::after {
+.browse::after {
   content: "→" / "";
   font-size: 1.2em;
   line-height: 1;
 }
 
-.overview a:hover {
+.browse:hover {
   text-decoration: underline;
 }
 
@@ -1634,7 +1631,7 @@ a {
   .toc,
   .skip,
   #Search-Dialog[open],
-  .overview a {
+  .browse {
     display: none;
   }
 
