@@ -192,6 +192,9 @@ main h2 > a {
   color: var(--muted);
   font-weight: 400;
 }
+.version {
+  font-size: 0.875em;
+}
 
 /* Zoomed text keeps the project's name readable; the drawer has the version. */
 @media (width < 30rem) {
@@ -516,7 +519,7 @@ header .kind {
   margin-bottom: 0.75rem;
 }
 /* Long names wrap instead of widening narrow pages. */
-.member-header > * {
+:is(.member-header, .overview) > * {
   min-width: 0;
 }
 .member-name {
@@ -746,8 +749,11 @@ img {
 .search-bar input {
   flex: 1;
   min-width: 0;
-  font: inherit;
   padding: 0.4rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
 }
 .search-status:not(:empty) {
   padding: 0.5rem 1rem;
@@ -864,7 +870,7 @@ img {
 @media (pointer: coarse) {
   :is(.top, .site-bar, .search-bar) button,
   .results a,
-  .toc a {
+  :is(.site, .toc) a {
     min-height: 2.5rem;
   }
 }
