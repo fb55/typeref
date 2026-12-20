@@ -1,5 +1,5 @@
-// Search, the `/` shortcut, and the table of contents' current section.
-const { base } = document.body.dataset;
+// Search, the keyboard shortcut, and the current section.
+const base = new URL(document.body.dataset.base, location.href);
 /** @type {HTMLDialogElement} */
 const dialog = document.querySelector("#Search-Dialog");
 const input = dialog.querySelector("input");
@@ -12,8 +12,42 @@ results.addEventListener("click", (event) => {
   }
 });
 
-/** @type {Promise<{ name: string; kind: string; url: string; parent?: string }[]> | undefined} */
+/** @typedef {{name:string,kind:string,url:string,parent?:string}} Entry */
+/** @type {Promise<Entry[]> | undefined} */
 let index;
+
+/** @param {string} text Message for the list and screen readers. */
+function message(text) {
+  const item = document.createElement("li");
+  item.textContent = text;
+  results.replaceChildren(item);
+  searchStatus.textContent = text;
+}
+
+/** @param {Entry} entry A matching symbol.
+ * @returns A search result. */
+function result(entry) {
+  const item = document.createElement("li");
+  const link = document.createElement("a");
+  link.href = new URL(entry.url, base).href;
+  const name = document.createElement("span");
+  if (entry.parent !== undefined) {
+    const parent = document.createElement("span");
+    parent.className = "result-parent";
+    for (const part of entry.parent.split(".")) {
+      parent.append(`${part}.`, document.createElement("wbr"));
+    }
+    name.append(parent);
+  }
+  name.append(entry.name);
+  const kind = document.createElement("span");
+  kind.className = "result-kind";
+  kind.textContent = entry.kind;
+  kind.dataset.kind = entry.kind;
+  link.append(name, kind);
+  item.append(link);
+  return item;
+}
 
 /**
  * @param {string} query What to search for.
@@ -27,83 +61,48 @@ async function search(query) {
     })
     .catch((/** @type {unknown} */ e) => {
       index = undefined;
-      const item = document.createElement("li");
-      item.textContent = "Search could not be loaded. Try again.";
-      results.replaceChildren(item);
-      searchStatus.textContent = item.textContent;
+      message("Search could not be loaded. Try again.");
       throw e;
     });
   const entries = await index;
   if (input.value !== query) return;
   const term = query.trim();
   const needle = term.toLowerCase();
-  const matches = needle
-    ? entries.flatMap((entry) => {
-        // Members are found by their names, and as `Parent.member`.
-        const exact =
-          entry.parent === undefined
-            ? entry.name
-            : `${entry.parent}.${entry.name}`;
-        const name = entry.name.toLowerCase();
-        const full = exact.toLowerCase();
-        if (!full.includes(needle)) return [];
-        return [
-          {
-            entry,
-            rank:
-              name === needle
-                ? Number(entry.name !== term) * 2 +
-                  Number(entry.kind === "Property")
-                : full === needle || full.endsWith(`.${needle}`)
-                  ? exact === term || exact.endsWith(`.${term}`)
-                    ? 4
-                    : 5
-                  : name.startsWith(needle)
-                    ? 6
-                    : full.startsWith(needle)
-                      ? 7
-                      : 8,
-          },
-        ];
-      })
-    : [];
+  const matches = [];
+  for (const entry of entries) {
+    if (!needle) break;
+    const { name, parent, kind } = entry;
+    const exact = parent === undefined ? name : `${parent}.${name}`;
+    const full = exact.toLowerCase();
+    if (!full.includes(needle)) continue;
+    const local = name.toLowerCase();
+    // Exact names before qualified suffixes, then prefixes and substrings.
+    let rank = 8;
+    if (local === needle) {
+      rank = Number(name !== term) * 2 + Number(kind === "Property");
+    } else if (full === needle || full.endsWith(`.${needle}`)) {
+      rank = exact === term || exact.endsWith(`.${term}`) ? 4 : 5;
+    } else if (local.startsWith(needle)) rank = 6;
+    else if (full.startsWith(needle)) rank = 7;
+    matches.push({
+      entry,
+      rank,
+      length: name.length,
+      owner: parent?.length ?? 0,
+    });
+  }
   matches.sort(
     (left, right) =>
       left.rank - right.rank ||
-      left.entry.name.length - right.entry.name.length ||
-      (left.entry.parent?.length ?? 0) - (right.entry.parent?.length ?? 0),
+      left.length - right.length ||
+      left.owner - right.owner,
   );
   if (needle && matches.length === 0) {
-    const item = document.createElement("li");
-    item.textContent = "No results";
-    searchStatus.textContent = item.textContent;
-    results.replaceChildren(item);
+    message("No results");
     return;
   }
   results.replaceChildren(
-    ...matches.slice(0, 20).map(({ entry }) => {
-      const item = document.createElement("li");
-      const link = document.createElement("a");
-      // URLs are relative to the site, or absolute for dependencies.
-      link.href = new URL(entry.url, new URL(base, location.href)).href;
-      const name = document.createElement("span");
-      if (entry.parent !== undefined) {
-        const parent = document.createElement("span");
-        parent.className = "result-parent";
-        for (const part of entry.parent.split(".")) {
-          parent.append(`${part}.`, document.createElement("wbr"));
-        }
-        name.append(parent);
-      }
-      name.append(entry.name);
-      const kind = document.createElement("span");
-      kind.className = "result-kind";
-      kind.textContent = entry.kind;
-      kind.dataset.kind = entry.kind;
-      link.append(name, kind);
-      item.append(link);
-      return item;
-    }),
+    ...matches.slice(0, 20).map(({ entry }) => result(entry)),
   );
   const count = results.childElementCount;
   searchStatus.textContent =
@@ -120,36 +119,32 @@ async function search(query) {
 input.addEventListener("input", () => {
   search(input.value).catch(reportError);
 });
-input.addEventListener("keydown", (event) => {
-  // Enter also ends input methods' compositions.
-  if (event.key === "Enter" && !event.isComposing) {
+// Arrow keys traverse the input and results as one list.
+dialog.addEventListener("keydown", (event) => {
+  const { target, key, isComposing, ctrlKey, metaKey, altKey } = event;
+  if (isComposing) return;
+  if (target === input && key === "Enter") {
     results.querySelector("a")?.click();
-  } else if (event.key === "ArrowDown" && !event.isComposing) {
-    event.preventDefault();
-    results.querySelector("a")?.focus();
+    return;
   }
-});
-// Arrow keys move between results, and back to the input from the first.
-results.addEventListener("keydown", (/** @type {KeyboardEvent} */ event) => {
-  // Typing goes on in the input.
   if (
-    (event.key.length === 1 || event.key === "Backspace") &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.altKey
+    target instanceof HTMLAnchorElement &&
+    (key.length === 1 || key === "Backspace") &&
+    !ctrlKey &&
+    !metaKey &&
+    !altKey
   ) {
     input.focus();
     return;
   }
-  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-  const links = [...results.querySelectorAll("a")];
-  const position = links.indexOf(
-    /** @type {HTMLAnchorElement} */ (event.target),
+  if (key !== "ArrowDown" && key !== "ArrowUp") return;
+  const items = [input, ...results.querySelectorAll("a")];
+  const position = items.indexOf(
+    /** @type {HTMLAnchorElement|HTMLInputElement} */ (target),
   );
-  if (position === -1) return;
+  if (position === -1 || (position === 0 && key === "ArrowUp")) return;
   event.preventDefault();
-  const next = position + (event.key === "ArrowDown" ? 1 : -1);
-  (next < 0 ? input : links[Math.min(next, links.length - 1)]).focus();
+  items[position + (key === "ArrowDown" ? 1 : -1)]?.focus();
 });
 dialog.addEventListener("close", () => {
   input.value = "";
@@ -179,7 +174,7 @@ if (HTMLScriptElement.supports?.("speculationrules")) {
             // The pages typeref wrote, under these docs' path.
             {
               href_matches: {
-                pathname: `${new URL(base, location.href).pathname}*.html`,
+                pathname: `${base.pathname}*.html`,
               },
             },
             {
@@ -202,24 +197,15 @@ if (/Mac|iPhone|iPad/u.test(navigator.platform)) {
 }
 
 /**
- * @param {HTMLElement} element An element in a scrolling list.
- * @param {HTMLElement} list The list.
- * @returns The element's offset from the top of the list's content.
- */
-function offsetIn(element, list) {
-  return element.offsetParent === list
-    ? element.offsetTop
-    : element.offsetTop - list.offsetTop;
-}
-
-/**
  * Scrolls a list to an element, if it is not wholly in view.
  *
  * @param {HTMLElement} element An element in the list.
  * @param {HTMLElement} list The list.
  */
 function reveal(element, list) {
-  const top = offsetIn(element, list);
+  // Keep the document stationary when revealing a link in a nested list.
+  const top =
+    element.offsetTop - (element.offsetParent === list ? 0 : list.offsetTop);
   if (
     top < list.scrollTop ||
     top + element.offsetHeight > list.scrollTop + list.clientHeight
@@ -229,21 +215,20 @@ function reveal(element, list) {
 }
 
 /**
- * @param {string} query A media query.
- * @param {(matches: boolean) => void} listener Called with whether it
- *   matches, now and when that changes.
+ * @param {string} query Media query.
+ * @param {(matches:boolean)=>void} listener Called now and on changes.
+ * @returns The live query.
  */
 function whenMatches(query, listener) {
   const list = matchMedia(query);
   listener(list.matches);
-  list.addEventListener("change", () => {
-    listener(list.matches);
-  });
+  list.addEventListener("change", (event) => listener(event.matches));
+  return list;
 }
 
 // The navigation is a sidebar, or on narrow screens a drawer.
 const site = document.querySelector("#Site-Navigation");
-const narrow = matchMedia("(width < 60rem)");
+
 if (site instanceof HTMLElement) {
   /** Scrolls the navigation, not the page, to the current page's link. */
   const showCurrent = () => {
@@ -267,7 +252,7 @@ if (site instanceof HTMLElement) {
       site.querySelector("button")?.focus();
     }
   });
-  whenMatches(narrow.media, (matches) => {
+  whenMatches("(width < 60rem)", (matches) => {
     if (!matches && site.matches(":popover-open")) site.hidePopover();
     if (!matches) showCurrent();
   });
@@ -278,8 +263,7 @@ if (site instanceof HTMLElement) {
 const contents = document.querySelector(".toc details");
 if (contents instanceof HTMLDetailsElement) {
   const summary = contents.querySelector("summary");
-  const wide = matchMedia("(width >= 80rem)");
-  whenMatches(wide.media, (matches) => {
+  const wide = whenMatches("(width >= 80rem)", (matches) => {
     contents.open = matches;
     // As a column, its summary is a heading, not a control.
     if (summary) summary.tabIndex = matches ? -1 : 0;
@@ -307,28 +291,17 @@ if (contents instanceof HTMLDetailsElement) {
       setTimeout(followHash, 0);
     }
   });
-  document.addEventListener("click", (event) => {
-    if (
-      !wide.matches &&
-      contents.open &&
-      event.target instanceof Node &&
-      !contents.contains(event.target)
-    ) {
+  // Ignore focus loss to a scrollbar or a non-focusable heading inside.
+  /** @param {EventTarget|null} target Destination of a click or focus change. */
+  const dismiss = (target) => {
+    if (!wide.matches && target instanceof Node && !contents.contains(target)) {
       contents.open = false;
     }
-  });
-  // Keyboards leaving it close it too, so it covers nothing they reach.
-  // Clicks within it, on headings or its scrollbar, focus nothing.
-  contents.addEventListener("focusout", (event) => {
-    if (
-      !wide.matches &&
-      contents.open &&
-      event.relatedTarget instanceof Node &&
-      !contents.contains(event.relatedTarget)
-    ) {
-      contents.open = false;
-    }
-  });
+  };
+  document.addEventListener("click", (event) => dismiss(event.target));
+  contents.addEventListener("focusout", (event) =>
+    dismiss(event.relatedTarget),
+  );
   contents.addEventListener("keydown", (event) => {
     if (!wide.matches && event.key === "Escape") {
       contents.open = false;
@@ -343,15 +316,16 @@ const tracksSections = CSS.supports("scroll-target-group: auto");
 /** @type {number | null | undefined} */
 let linkedAt;
 
+const links = [...document.querySelectorAll(".toc a")];
+const list = document.querySelector(".toc-list");
 function syncCurrent() {
-  const links = document.querySelectorAll(".toc a");
   const target =
     linkedAt !== null && location.hash
-      ? [...links].find(
+      ? links.find(
           (link) =>
             link instanceof HTMLAnchorElement && link.hash === location.hash,
         )
-      : null;
+      : undefined;
   const current =
     target ??
     (tracksSections ? document.querySelector(".toc a:target-current") : null);
@@ -360,7 +334,6 @@ function syncCurrent() {
       link.setAttribute("aria-current", String(link === current));
     }
   }
-  const list = current?.closest(".toc-list");
   if (
     current instanceof HTMLElement &&
     list instanceof HTMLElement &&
@@ -384,7 +357,12 @@ function hashInView() {
 addEventListener("load", () => {
   if (linkedAt === undefined && !hashInView()) linkedAt = null;
   if (linkedAt !== null) followHash();
-  else if (tracksSections) syncCurrent();
+  else if (tracksSections) {
+    // The first layout after load can still change :target-current.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(syncCurrent);
+    });
+  }
 });
 addEventListener("hashchange", followHash);
 document.addEventListener("scrollend", () => {
