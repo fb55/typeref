@@ -705,7 +705,6 @@ class HtmlWriter {
       const props = {
         href,
         "data-k": kind[0],
-        "data-kind": kind,
         "aria-current": active,
         class: isDeprecated(member) ? "deprecated" : undefined,
       };
