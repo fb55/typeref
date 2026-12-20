@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The navigation links to `hierarchy.html` and marks the module or namespace a
+  page is in, and search results name the modules of projects with several.
+
 ## 0.3.2
 
 - Declaration files with syntax errors fail the build, naming the file and

@@ -203,6 +203,8 @@ class HtmlWriter {
     { id: string; description: Child }
   >();
   private inReadme = false;
+  private readonly hasReadme: boolean;
+  private hasHierarchy = false;
   /** The members documented on the current page. */
   private readonly rendered = new Set<Declaration>();
   /** The IDs of the sections' headings on the current page. */
@@ -214,6 +216,7 @@ class HtmlWriter {
     options: HtmlOptions,
   ) {
     this.project = project;
+    this.hasReadme = project.readme !== undefined && project.readme !== "";
     this.router = new Router(project, ".html", options);
     const loaded = new Set(highlighter.getLoadedLanguages());
     this.markdown = {
@@ -253,6 +256,10 @@ class HtmlWriter {
 
   render(): Map<string, string> {
     const files = new Map<string, string>();
+    // Pages link to the hierarchy if there is one.
+    this.page = "hierarchy.html";
+    const hierarchy = this.hierarchy();
+    this.hasHierarchy = hierarchy !== undefined;
     for (const page of this.router.pages) {
       this.page = page.url;
       this.anchors = this.router.htmlAnchors.get(page)!;
@@ -289,9 +296,8 @@ class HtmlWriter {
       for (const apply of this.aliases) apply();
       files.set(page.url, this.layout(title, content, page));
     }
-    this.page = "hierarchy.html";
-    const hierarchy = this.hierarchy();
     if (hierarchy) {
+      this.page = "hierarchy.html";
       files.set(
         this.page,
         this.layout("Hierarchy", hierarchy, {
@@ -583,33 +589,40 @@ class HtmlWriter {
     );
   }
 
+  /**
+   * @param url A page of the site.
+   * @param title Its title.
+   * @param page The current page.
+   * @returns An item of the navigation linking to it.
+   */
+  private siteLink(url: string, title: string, page: Page): Result {
+    return h(
+      "li",
+      h(
+        "a",
+        {
+          href: this.url(url),
+          "aria-current": url === page.url ? "page" : undefined,
+        },
+        title,
+      ),
+    );
+  }
+
   private navigation(page: Page): Result {
     return h(
       null,
-      this.project.readme !== undefined && this.project.readme !== ""
+      this.hasReadme || this.hasHierarchy
         ? h("ul", [
-            h(
-              "li",
-              h(
-                "a",
-                {
-                  href: this.url(this.router.pages[0].url),
-                  "aria-current": page.kind === "readme" ? "page" : undefined,
-                },
-                "Overview",
-              ),
-            ),
-            h(
-              "li",
-              h(
-                "a",
-                {
-                  href: this.url(this.router.indexUrl),
-                  "aria-current": page.kind === "index" ? "page" : undefined,
-                },
-                "API reference",
-              ),
-            ),
+            this.hasReadme
+              ? [
+                  this.siteLink(this.router.pages[0].url, "Overview", page),
+                  this.siteLink(this.router.indexUrl, "API reference", page),
+                ]
+              : [],
+            this.hasHierarchy
+              ? this.siteLink("hierarchy.html", "Hierarchy", page)
+              : [],
           ])
         : undefined,
       sections(topLevel(this.project)).flatMap((section) => [
@@ -627,13 +640,20 @@ class HtmlWriter {
                     "a",
                     {
                       href: url,
-                      // On the pages of its categories, it is the parent.
+                      // On the pages of its categories and members, it is
+                      // the parent.
                       "aria-current":
                         declaration === page.declaration
                           ? page.kind === "category"
                             ? "true"
                             : "page"
-                          : undefined,
+                          : page.declaration &&
+                              this.router.isWithin(
+                                page.declaration,
+                                declaration,
+                              )
+                            ? "true"
+                            : undefined,
                       class: isDeprecated(declaration)
                         ? "deprecated"
                         : undefined,
@@ -1427,7 +1447,13 @@ class HtmlWriter {
           kind: kindNames[target.kind],
           url,
         };
-        if (parent && parent.kind !== "Module") entry.parent = parent.name;
+        // Qualified, so exports of several modules with a name differ.
+        if (
+          parent &&
+          (parent.kind !== "Module" || this.project.modules.length > 1)
+        ) {
+          entry.parent = this.router.qualifiedName(parent);
+        }
         entries.push(entry);
       }
       for (const child of [
