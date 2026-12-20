@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { Comment, Project, Target } from "../src/model.ts";
+import type { Comment, Target } from "../src/model.ts";
 import { loadProject } from "../src/project.ts";
 import { renderHtml } from "../src/render/html.ts";
 import { renderMarkdown } from "../src/render/markdown.ts";
@@ -209,32 +209,13 @@ describe("renderMarkdown of special cases", () => {
 
 describe("renderHtml", () => {
   it("shows the values of constants declared without types", async () => {
-    const project = {
-      name: "p",
-      modules: [
-        {
-          id: 1,
-          kind: "Module",
-          name: "p",
-          flags: {},
-          children: [
-            {
-              id: 2,
-              kind: "Variable",
-              name: "answer",
-              flags: { const: true },
-              defaultValue: "42",
-            },
-          ],
-        },
-      ],
-    } as const satisfies Project;
+    const project = fixture(["round10-helpers"]);
     const files = await renderHtml(project);
-    expect(files.get("variables/answer.html")).toContain(
-      '<span class="n">answer</span> = <span class="l">42</span>',
+    expect(files.get("variables/helper.html")).toContain(
+      '<span class="n">helper</span> = <span class="l">1</span>',
     );
-    expect(renderMarkdown(project).get("variables/answer.md")).toContain(
-      "const answer = 42;",
+    expect(renderMarkdown(project).get("variables/helper.md")).toContain(
+      "const helper = 1;",
     );
   });
 
