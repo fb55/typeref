@@ -454,7 +454,8 @@ export class Program {
     containers: Node[],
   ): Symbol | undefined {
     if (expression.type === "Identifier") {
-      const symbol = this.getLocal(file, expression.name, containers, true);
+      // Types can be assigned too: `interface T {}`, `export = T`.
+      const symbol = this.getLocal(file, expression.name, containers);
       return symbol.kind === "global" ? undefined : symbol;
     }
     if (

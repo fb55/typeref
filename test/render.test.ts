@@ -232,6 +232,11 @@ describe("renderHtml", () => {
       [["index.html", "classes/export_.html"]],
     ],
     [
+      "interface",
+      ["interfaces/export_.html"],
+      [["index.html", "interfaces/export_.html"]],
+    ],
+    [
       "namespace",
       [
         "functions/export_.f.html",
@@ -246,32 +251,29 @@ describe("renderHtml", () => {
         ["functions/export_.f.html", "../interfaces/T.html"],
       ],
     ],
-  ] as const)(
-    "documents an export assignment to a %s",
-    async (kind, paths, links) => {
-      const root = inject("fixtures");
-      const files = await renderHtml(
-        convert({
-          name: "test",
-          entryPoints: [
-            {
-              name: "test",
-              file: join(root, `export-assignment-${kind}.d.cts`),
-            },
-          ],
-          roots: [root],
-        }),
-      );
-      expect(
-        [...files.keys()]
-          .filter((path) => path.includes("/") && path.endsWith(".html"))
-          .toSorted(),
-      ).toStrictEqual(paths);
-      for (const [page, target] of links) {
-        expect(files.get(page)).toContain(`href="${target}"`);
-      }
-    },
-  );
+  ] as const)("documents %s export assignments", async (kind, paths, links) => {
+    const root = inject("fixtures");
+    const files = await renderHtml(
+      convert({
+        name: "test",
+        entryPoints: [
+          {
+            name: "test",
+            file: join(root, `export-assignment-${kind}.d.cts`),
+          },
+        ],
+        roots: [root],
+      }),
+    );
+    expect(
+      [...files.keys()]
+        .filter((path) => path.includes("/") && path.endsWith(".html"))
+        .toSorted(),
+    ).toStrictEqual(paths);
+    for (const [page, target] of links) {
+      expect(files.get(page)).toContain(`href="${target}"`);
+    }
+  });
 
   it("shows the values of constants declared without types", async () => {
     const project = fixture(["round10-helpers"]);
