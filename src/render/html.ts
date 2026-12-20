@@ -530,12 +530,6 @@ class HtmlWriter {
                 content: "width=device-width, initial-scale=1",
               }),
               h("meta", { name: "color-scheme", content: "light dark" }),
-              // Authored Markdown can embed remote badges and other resources.
-              h("meta", {
-                httpEquiv: "Content-Security-Policy",
-                content:
-                  "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'",
-              }),
               h(
                 "title",
                 title === project.name ? title : `${title} | ${project.name}`,
