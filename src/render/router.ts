@@ -346,20 +346,32 @@ export class Router {
    */
   symbolIndex(): SymbolIndex {
     const symbols = new Map<string, string>();
-    // Of a type and a value with a name, the one typeref documented both as
-    // before it gave them pages of their own.
-    const merged = new Map<string, Declaration>();
-    const visit = (declaration: Declaration, prefix: string): void => {
+    // Of a type and a value with a name in one scope, the one typeref
+    // documented both as before it gave them pages of their own.
+    const merged = new Map<string, [Declaration, object]>();
+    // References rank as what they refer to.
+    const rank = (declaration: Declaration): number =>
+      mergedRank(
+        (declaration.kind === "Reference" && declaration.target !== undefined
+          ? this.byId.get(declaration.target)
+          : declaration
+        )?.kind ?? declaration.kind,
+      );
+    const visit = (
+      declaration: Declaration,
+      prefix: string,
+      parent: object,
+    ): void => {
       const name = `${prefix}${declaration.name}`;
       const url = this.url(declaration);
-      const other = merged.get(name);
+      const [other, otherParent] = merged.get(name) ?? [];
       if (
         url !== undefined &&
         (other === undefined ||
-          mergedRank(declaration.kind) < mergedRank(other.kind))
+          (parent === otherParent && rank(declaration) < rank(other)))
       ) {
         symbols.set(name, url);
-        merged.set(name, declaration);
+        merged.set(name, [declaration, parent]);
       }
       // `Class.member` is the static member, as in TypeDoc's references.
       const children = [
@@ -370,10 +382,10 @@ export class Router {
           Number(right.flags.static ?? false) -
           Number(left.flags.static ?? false),
       );
-      for (const child of children) visit(child, `${name}.`);
+      for (const child of children) visit(child, `${name}.`, declaration);
     };
     for (const module of this.project.modules) {
-      for (const child of module.children ?? []) visit(child, "");
+      for (const child of module.children ?? []) visit(child, "", module);
     }
     return { version: 1, symbols: Object.fromEntries(symbols) };
   }

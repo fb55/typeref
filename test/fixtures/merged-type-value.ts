@@ -1,3 +1,5 @@
+import type * as self from "./merged-type-value.ts";
+
 export interface I {
   v: string;
 }
@@ -17,3 +19,8 @@ export type KindValue = typeof Kind;
 export type MergedValue = typeof merged;
 /** See {@link merged.x}. */
 export type Linked = number;
+
+export { merged as alias, Kind as Alias };
+/** See {@link alias.x} and {@link self.merged.x}. */
+export type AliasLinked = number;
+export type SelfKind = self.Kind;

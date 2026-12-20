@@ -236,27 +236,6 @@ function kindOf(nodes: Node[]): Kind | undefined {
 }
 
 /**
- * @param candidates Declarations with a name, such as a function and the
- *   namespace merged into it.
- * @param member The name looked up in it next, if any.
- * @returns The first that has the member, or else the first.
- */
-function withMember(
-  candidates: Declaration[],
-  member: string | undefined,
-): Declaration | undefined {
-  const parent =
-    member === undefined
-      ? undefined
-      : candidates.find((candidate) =>
-          (candidate.children ?? objectMembers(candidate) ?? []).some(
-            (child) => child.name === member,
-          ),
-        );
-  return parent ?? candidates[0];
-}
-
-/**
  * @param symbol Declarations sharing an exported name.
  * @returns The groups documented on separate pages.
  */
@@ -2559,6 +2538,33 @@ class Converter {
   }
 
   /**
+   * @param candidates Declarations with a name, such as a function and the
+   *   namespace merged into it, or references to them.
+   * @param member The name looked up in it next, if any.
+   * @returns The first that has the member, or else the first.
+   */
+  private withMember(
+    candidates: Declaration[],
+    member: string | undefined,
+  ): Declaration | undefined {
+    const parent =
+      member === undefined
+        ? undefined
+        : candidates.find((candidate) => {
+            const scope =
+              candidate.kind === "Reference" && candidate.target !== undefined
+                ? this.byId.get(candidate.target)
+                : candidate;
+            return (
+              scope?.children ??
+              (scope && objectMembers(scope)) ??
+              []
+            ).some((child) => child.name === member);
+          });
+    return parent ?? candidates[0];
+  }
+
+  /**
    * Resolves the target of a `{@link}`: a URL, or a name as TypeDoc's
    * declaration references write it (`Foo.bar`, `Foo#bar`, `module!Foo`).
    *
@@ -2627,7 +2633,7 @@ class Converter {
     const names = [...rest];
     let found: Declaration | undefined;
     for (const children of scopes) {
-      found ??= withMember(
+      found ??= this.withMember(
         children.filter((child) => child.name === first),
         rest[0],
       );
@@ -2635,7 +2641,7 @@ class Converter {
     if (!found && source === undefined) {
       const symbol = this.program.getLocal(file, first);
       if (symbol.kind === "declaration") {
-        found = withMember(
+        found = this.withMember(
           symbol.nodes.flatMap((node) => this.declarations.get(node) ?? []),
           rest[0],
         );
@@ -2657,7 +2663,10 @@ class Converter {
         while (member && !found && names.length > 0) {
           member = this.program.getMember(member, names.shift()!);
           if (member?.kind === "declaration") {
-            found = this.declarations.get(member.nodes[0]);
+            found = this.withMember(
+              member.nodes.flatMap((node) => this.declarations.get(node) ?? []),
+              names[0],
+            );
           }
         }
         const target =
@@ -2680,12 +2689,12 @@ class Converter {
       const isStatic = separators[skipped + index] === ".";
       const candidates = children?.filter((child) => child.name === name) ?? [];
       found =
-        withMember(
+        this.withMember(
           candidates.filter(
             (child) => Boolean(child.flags.static) === isStatic,
           ),
           names[index + 1],
-        ) ?? withMember(candidates, names[index + 1]);
+        ) ?? this.withMember(candidates, names[index + 1]);
     }
     if (found?.kind === "Reference" && found.target !== undefined) {
       return { kind: "declaration", id: found.target };

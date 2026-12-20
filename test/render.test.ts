@@ -309,6 +309,12 @@ describe("renderHtml", () => {
     expect(files.get("types/Linked.html")).toContain(
       'href="../variables/merged.x.html"',
     );
+    // Also through re-exports and namespace imports.
+    expect(
+      files
+        .get("types/AliasLinked.html")!
+        .match(/variables\/merged\.x\.html/gu),
+    ).toHaveLength(2);
     // Other projects link to what typeref documented the names as before.
     expect(JSON.parse(files.get("symbols.json")!)).toMatchObject({
       symbols: Object.fromEntries([
@@ -316,8 +322,19 @@ describe("renderHtml", () => {
         ["Kind", "variables/Kind.html"],
         ["merged", "functions/merged.html"],
         ["merged.x", "variables/merged.x.html"],
+        ["Alias", "variables/Kind.html"],
       ]),
     });
+  });
+
+  it("indexes names that entry points share as the first does", async () => {
+    const files = await renderHtml(
+      fixture(["symbol-index-a", "symbol-index-b"]),
+    );
+    const { symbols } = JSON.parse(files.get("symbols.json")!) as {
+      symbols: Record<string, string>;
+    };
+    expect(symbols["Tool"]).toMatch(/^variables\//u);
   });
 
   it("shows the values of constants declared without types", async () => {
