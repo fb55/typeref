@@ -192,6 +192,22 @@ export class Router {
   }
 
   /**
+   * @param declaration A declaration.
+   * @param ancestor A module, namespace, class or other container.
+   * @returns Whether the declaration is documented inside the ancestor.
+   */
+  isWithin(declaration: Declaration, ancestor: Declaration): boolean {
+    for (
+      let item = this.parents.get(declaration);
+      item;
+      item = this.parents.get(item)
+    ) {
+      if (item === ancestor) return true;
+    }
+    return false;
+  }
+
+  /**
    * @param declaration A declaration with a page.
    * @returns Its name qualified by its module or namespace, as on the hierarchy page.
    */

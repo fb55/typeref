@@ -745,6 +745,36 @@ describe("TypeDoc HTML fragments", () => {
     );
   });
 
+  it("links the hierarchy and marks the current page's module", async () => {
+    const files = await renderHtml(fixture(["classes", "heritage"]));
+    const search = JSON.parse(files.get("assets/search.json")!) as unknown[];
+    expect([
+      files
+        .get("index.html")!
+        .includes('<a href="hierarchy.html">Hierarchy</a>'),
+      files
+        .get("hierarchy.html")!
+        .includes('<a href="hierarchy.html" aria-current="page">Hierarchy</a>'),
+      files
+        .get("classes/classes.Base.html")!
+        .includes('<a href="../modules/classes.html" aria-current="true">'),
+      search,
+    ]).toStrictEqual([
+      true,
+      true,
+      true,
+      expect.arrayContaining([
+        // Several modules can export a name.
+        {
+          name: "Base",
+          kind: "Class",
+          url: "classes/classes.Base.html",
+          parent: "classes",
+        },
+      ]),
+    ]);
+  });
+
   it("writes the hierarchy with TypeDoc's qualified member IDs", async () => {
     const files = await renderHtml(fixture(["classes", "heritage"]));
     const hierarchy = files.get("hierarchy.html")!;
