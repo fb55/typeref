@@ -321,6 +321,11 @@ export function isDeprecated(declaration: Declaration): boolean {
   );
 }
 
+const markdownOptions = {
+  extensions: [gfm()],
+  mdastExtensions: [gfmFromMarkdown()],
+};
+
 /**
  * Parses comment text, Markdown, with its `{@link}` tags as links.
  *
@@ -358,10 +363,7 @@ export function markdownTree(
       url === undefined ? label : { type: "link", url, children: [label] },
     ).trimEnd();
   }
-  const tree = fromMarkdown(markdown, {
-    extensions: [gfm()],
-    mdastExtensions: [gfmFromMarkdown()],
-  });
+  const tree = fromMarkdown(markdown, markdownOptions);
   if (base !== undefined) rebase(tree, base);
   return tree;
 }
