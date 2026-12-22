@@ -39,7 +39,7 @@ const print = (write: (printer: TypePrinter) => unknown): string =>
   );
 
 /**
- * @param text Declarations as a declaration file writes them.
+ * @param text - Declarations as a declaration file writes them.
  * @returns The text, as the model keeps it.
  */
 const normalize = (text: string): string =>
@@ -118,10 +118,10 @@ describe("round trip", () => {
       };
 
       /**
-       * @param nodes Statements, or members of a class or interface.
-       * @param children The model's declarations for them.
-       * @param parent The class or interface, for its members.
-       * @param areExported Whether all of them are exported, as in
+       * @param nodes - Statements, or members of a class or interface.
+       * @param children - The model's declarations for them.
+       * @param parent - The class or interface, for its members.
+       * @param areExported - Whether all of them are exported, as in
        *   namespaces of declaration files.
        */
       const compare = (
@@ -440,6 +440,7 @@ describe("round trip", () => {
           written.push(name);
         }
       }
+
       expect(printed).toStrictEqual(written);
     },
   );

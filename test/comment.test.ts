@@ -74,6 +74,7 @@ describe("parseComment", () => {
     const comment = parse(
       "/**\n * ```ts\n *   test() // @returns\n * /* inner *\\/\n * ```\n * After\n * ```\n * open\n */",
     );
+
     expect(comment.summary).toStrictEqual([
       { kind: "code", text: "```ts\n  test() // @returns\n/* inner */\n```" },
       { kind: "text", text: "\nAfter\n" },
@@ -173,6 +174,7 @@ describe("parseComment", () => {
       references.push(target);
       return { kind: "url", url: "u" };
     });
+
     expect(references).toStrictEqual([reference]);
     expect(comment.summary[0]).toMatchObject({ text, target: { url: "u" } });
   });

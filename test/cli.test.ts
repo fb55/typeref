@@ -27,6 +27,7 @@ describe("typeref", () => {
         cwd: directory,
         encoding: "utf8",
       });
+
       expect([
         result.stdout,
         existsSync(join(directory, "site", "variables", "a.md")),
@@ -47,6 +48,7 @@ describe("typeref", () => {
         cwd: directory,
         encoding: "utf8",
       });
+
       expect([result.status, result.stderr]).toStrictEqual([
         1,
         `typeref: ${join(directory, "typeref.config.mjs")} must export the configuration as its default.\n`,

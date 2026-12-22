@@ -78,6 +78,7 @@ describe("typerefLoader", () => {
     );
     await delay(300);
     rmSync(site, { recursive: true });
+
     expect([
       loaded,
       entries.get("index")?.data,

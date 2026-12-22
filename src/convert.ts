@@ -140,17 +140,17 @@ interface FunctionLike {
 }
 
 /**
- * @param file A file.
- * @param node A node in it.
+ * @param file - A file.
+ * @param node - A node in it.
  * @returns The node's text.
  */
 const textOf = (file: SourceFile, node: Node): string =>
   file.text.slice(node.start, node.end);
 
 /**
- * @param file The file a member is in.
- * @param node The member's key.
- * @param computed Whether the key is computed (`[Symbol.iterator]`).
+ * @param file - The file a member is in.
+ * @param node - The member's key.
+ * @param computed - Whether the key is computed (`[Symbol.iterator]`).
  * @returns The member's name; `undefined` for private names.
  */
 function keyName(
@@ -175,7 +175,7 @@ function keyName(
 }
 
 /**
- * @param node A declaration.
+ * @param node - A declaration.
  * @returns The type parameters it declares, if it can declare any.
  */
 function typeParametersOf(node: Node): TSTypeParameterDeclaration | undefined {
@@ -185,7 +185,7 @@ function typeParametersOf(node: Node): TSTypeParameterDeclaration | undefined {
 }
 
 /**
- * @param node A type.
+ * @param node - A type.
  * @returns The names `infer` declares in it.
  */
 function inferredNames(node: unknown): string[] {
@@ -219,7 +219,7 @@ const nodeQualifiedClasses = new Set([
 ]);
 
 /**
- * @param nodes Merged declarations.
+ * @param nodes - Merged declarations.
  * @returns The kind they are documented as.
  */
 function kindOf(nodes: Node[]): Kind | undefined {
@@ -237,7 +237,7 @@ function kindOf(nodes: Node[]): Kind | undefined {
 }
 
 /**
- * @param symbol Declarations sharing an exported name.
+ * @param symbol - Declarations sharing an exported name.
  * @returns The groups documented on separate pages.
  */
 function splitSymbol(symbol: Declared): Declared[] {
@@ -261,7 +261,7 @@ function splitSymbol(symbol: Declared): Declared[] {
 }
 
 /**
- * @param part A group of {@link splitSymbol}.
+ * @param part - A group of {@link splitSymbol}.
  * @returns Whether it is a value, not an interface or a type alias.
  */
 function isValueSide(part: Declared): boolean {
@@ -270,8 +270,8 @@ function isValueSide(part: Declared): boolean {
 }
 
 /**
- * @param symbol A referenced symbol.
- * @param isValue Whether the reference is to the value, as in `typeof X`.
+ * @param symbol - A referenced symbol.
+ * @param isValue - Whether the reference is to the value, as in `typeof X`.
  * @returns The group that the reference points to.
  */
 function symbolInSpace(symbol: Symbol, isValue: boolean): Symbol {
@@ -285,11 +285,11 @@ function symbolInSpace(symbol: Symbol, isValue: boolean): Symbol {
  * Groups members by name: overloads, and an accessor's getter and setter.
  * Signatures (call, construct, index) are grouped by their kind.
  *
- * @param groups The groups, by name.
- * @param file The file the members are in.
- * @param members The members.
- * @param context Where the members' names are looked up.
- * @param owner The class or interface, for inherited members.
+ * @param groups - The groups, by name.
+ * @param file - The file the members are in.
+ * @param members - The members.
+ * @param context - Where the members' names are looked up.
+ * @param owner - The class or interface, for inherited members.
  */
 function groupMembers(
   groups: Map<string, MemberGroup>,
@@ -334,16 +334,16 @@ function groupMembers(
 }
 
 /**
- * @param signature An index signature.
+ * @param signature - An index signature.
  * @returns The type of its key, to compare signatures by.
  */
 const indexKey = (signature: Signature): string =>
   JSON.stringify(signature.parameters[0]?.type);
 
 /**
- * @param node A member.
- * @param name Its name.
- * @param isStatic Whether it is static.
+ * @param node - A member.
+ * @param name - Its name.
+ * @param isStatic - Whether it is static.
  * @returns The key of the group it belongs in: signatures of a kind, static
  *   or instance members of a name.
  */
@@ -355,7 +355,7 @@ const memberKey = (node: Node, name: string, isStatic: boolean): string =>
     : `${isStatic ? "static" : "instance"} ${name}`;
 
 /**
- * @param node A member.
+ * @param node - A member.
  * @returns The kind it is documented as.
  */
 function memberKind(node: Node): Kind | undefined {
@@ -386,8 +386,8 @@ function memberKind(node: Node): Kind | undefined {
 }
 
 /**
- * @param file A file.
- * @param node A declaration, or the file's program for the file's comment.
+ * @param file - A file.
+ * @param node - A declaration, or the file's program for the file's comment.
  * @returns The doc comment right before the declaration.
  */
 function findComment(file: SourceFile, node: Node): string | undefined {
@@ -404,8 +404,8 @@ function findComment(file: SourceFile, node: Node): string | undefined {
 }
 
 /**
- * @param file The file the node is in.
- * @param node A declaration.
+ * @param file - The file the node is in.
+ * @param node - A declaration.
  * @returns The doc comment right before it, if there is one.
  */
 function leadingComment(
@@ -427,7 +427,7 @@ function leadingComment(
 }
 
 /**
- * @param comment A comment.
+ * @param comment - A comment.
  * @returns Whether it hides what it describes.
  */
 /** Tags that leave what they are on out of the docs. */
@@ -439,8 +439,8 @@ const isHidden = (comment: Comment | undefined): boolean =>
 /**
  * Describes type parameters with a comment's `@typeParam` tags.
  *
- * @param comment The comment.
- * @param parameters The type parameters.
+ * @param comment - The comment.
+ * @param parameters - The type parameters.
  */
 function describeTypeParameters(
   comment: Comment,
@@ -460,8 +460,8 @@ function describeTypeParameters(
  * `@param` and `@typeParam` tags. Destructured parameters take the names of
  * the tags at their positions.
  *
- * @param comment The comment.
- * @param signature The signature.
+ * @param comment - The comment.
+ * @param signature - The signature.
  */
 function describeParameters(comment: Comment, signature: Signature): void {
   const named = comment.blockTags.filter((tag) => tag.tag === "@param");
@@ -483,8 +483,8 @@ function describeParameters(comment: Comment, signature: Signature): void {
 }
 
 /**
- * @param declaration The class being constructed.
- * @param signature Its explicit or default construct signature.
+ * @param declaration - The class being constructed.
+ * @param signature - Its explicit or default construct signature.
  * @returns The signature with the class's type parameters and instance type.
  */
 function constructorSignature(
@@ -514,7 +514,7 @@ function constructorSignature(
  * Makes the sources' paths relative to the directory the project's own
  * sources share.
  *
- * @param modules The modules.
+ * @param modules - The modules.
  */
 function relativizeSources(modules: Module[]): void {
   const all: Source[] = [];
@@ -750,8 +750,8 @@ class Converter {
   /**
    * Converts in a context, and restores the current one afterwards.
    *
-   * @param context Where names are looked up.
-   * @param conversion The conversion.
+   * @param context - Where names are looked up.
+   * @param conversion - The conversion.
    * @returns What the conversion returns.
    */
   private within<Result>(context: Context, conversion: () => Result): Result {
@@ -767,8 +767,8 @@ class Converter {
   /**
    * Converts with more type parameters in scope.
    *
-   * @param names The type parameters' names.
-   * @param conversion The conversion.
+   * @param names - The type parameters' names.
+   * @param conversion - The conversion.
    * @returns What the conversion returns.
    */
   private withTypeParameters<Result>(
@@ -795,7 +795,7 @@ class Converter {
   }
 
   /**
-   * @param path A file's path.
+   * @param path - A file's path.
    * @returns Whether the file belongs to a documented package.
    */
   private isDocumented(path: string): boolean {
@@ -923,8 +923,8 @@ class Converter {
   /**
    * TypeDoc gives type-only members of an export assignment top-level pages.
    *
-   * @param parent The module declaring the export assignment.
-   * @param symbol The assigned declaration.
+   * @param parent - The module declaring the export assignment.
+   * @param symbol - The assigned declaration.
    */
   private addExportAssignmentTypes(
     parent: Declaration,
@@ -953,10 +953,10 @@ class Converter {
   /**
    * Finds where a link to a symbol goes.
    *
-   * @param symbol The symbol.
-   * @param shouldDocument Whether to document a top-level declaration of the
+   * @param symbol - The symbol.
+   * @param shouldDocument - Whether to document a top-level declaration of the
    *   project that is not exported (in the current module).
-   * @param isValue Of a type and a value sharing the name, whether the value
+   * @param isValue - Of a type and a value sharing the name, whether the value
    *   is meant; by default, the one declared first.
    * @returns The target, or `undefined` if there is nothing to link to.
    */
@@ -1022,7 +1022,7 @@ class Converter {
   }
 
   /**
-   * @param symbol A declaration of a dependency.
+   * @param symbol - A declaration of a dependency.
    * @returns A link to the dependency's docs, if they are configured.
    */
   private externalTarget(symbol: Declared): Target | undefined {
@@ -1344,7 +1344,7 @@ class Converter {
   }
 
   /**
-   * @param base Members of a base type.
+   * @param base - Members of a base type.
    * @returns A reference to them.
    */
   private memberReference(base: MemberGroup): Type {
@@ -1373,11 +1373,11 @@ class Converter {
    * clause: from classes, interfaces, type aliases of object types and
    * intersections, and modules (`typeof Namespace`).
    *
-   * @param file The file the clause is in.
-   * @param node The clause's expression or type.
-   * @param seen Declarations already visited, against cycles.
-   * @param typeArguments The arguments supplied to a base by the clause.
-   * @param isValue Whether this is a class extends expression.
+   * @param file - The file the clause is in.
+   * @param node - The clause's expression or type.
+   * @param seen - Declarations already visited, against cycles.
+   * @param typeArguments - The arguments supplied to a base by the clause.
+   * @param isValue - Whether this is a class extends expression.
    * @returns The members, grouped by name.
    */
   private baseMembers(
@@ -1427,9 +1427,9 @@ class Converter {
   }
 
   /**
-   * @param file The file the type is in.
-   * @param type The type of a class value, as declarations type mixins.
-   * @param seen Declarations already visited, against cycles.
+   * @param file - The file the type is in.
+   * @param type - The type of a class value, as declarations type mixins.
+   * @param seen - Declarations already visited, against cycles.
    * @returns The members of its instances: what its construct signatures
    *   return, and those of the classes it is the type of.
    */
@@ -1648,9 +1648,9 @@ class Converter {
   /**
    * Converts members sharing a name.
    *
-   * @param parent The class, interface or object type.
-   * @param group The members.
-   * @param isOwn Whether they are the parent's own (not inherited).
+   * @param parent - The class, interface or object type.
+   * @param group - The members.
+   * @param isOwn - Whether they are the parent's own (not inherited).
    * @returns The member; `undefined` for signatures, which the parent keeps.
    */
   private addMember(
@@ -1812,11 +1812,11 @@ class Converter {
   }
 
   /**
-   * @param file The file the signature is in.
-   * @param node The function, method or signature.
-   * @param name The signature's name.
-   * @param declaration The declaration the signature belongs to.
-   * @param commentNode The node the signature's comment is before; none for
+   * @param file - The file the signature is in.
+   * @param node - The function, method or signature.
+   * @param name - The signature's name.
+   * @param declaration - The declaration the signature belongs to.
+   * @param commentNode - The node the signature's comment is before; none for
    *   signatures without comments of their own.
    * @returns The signature.
    */
@@ -1957,9 +1957,9 @@ class Converter {
   }
 
   /**
-   * @param file The file a name is in.
-   * @param node An identifier, or a qualified name (`A.B`, `a.b`).
-   * @param isValue Whether the name is a value's, as in `typeof a.b`.
+   * @param file - The file a name is in.
+   * @param node - An identifier, or a qualified name (`A.B`, `a.b`).
+   * @param isValue - Whether the name is a value's, as in `typeof a.b`.
    * @returns What the name refers to; `undefined` for type parameters and
    *   members that cannot be found.
    */
@@ -1998,9 +1998,9 @@ class Converter {
   /**
    * Links a reference to a symbol, once every declaration is converted.
    *
-   * @param holder The reference.
-   * @param symbol The symbol.
-   * @param isValue Whether the reference is to the value.
+   * @param holder - The reference.
+   * @param symbol - The symbol.
+   * @param isValue - Whether the reference is to the value.
    */
   private link(
     holder: { target?: Target },
@@ -2214,9 +2214,9 @@ class Converter {
   }
 
   /**
-   * @param file The file the type is in.
-   * @param node `import("./module").Name<Arguments>`.
-   * @param kind A reference to the name, or `typeof` it.
+   * @param file - The file the type is in.
+   * @param node - `import("./module").Name<Arguments>`.
+   * @param kind - A reference to the name, or `typeof` it.
    * @returns The reference or query.
    */
   private importType(
@@ -2284,8 +2284,8 @@ class Converter {
   }
 
   /**
-   * @param file A declaration file.
-   * @param node A declaration in it.
+   * @param file - A declaration file.
+   * @param node - A declaration in it.
    * @returns Where the declaration is written, in the sources the file maps
    *   to.
    */
@@ -2357,13 +2357,13 @@ class Converter {
   }
 
   /**
-   * @param owner What the comment describes.
-   * @param file The file the comment is in.
-   * @param raw The comment.
-   * @param isFileComment Whether it is a file's first comment, which
+   * @param owner - What the comment describes.
+   * @param file - The file the comment is in.
+   * @param raw - The comment.
+   * @param isFileComment - Whether it is a file's first comment, which
    *   describes a module only if tagged `@module` or `@packageDocumentation`.
    *   Comments so tagged describe nothing else.
-   * @param context The declaration links are resolved from.
+   * @param context - The declaration links are resolved from.
    * @returns Whether the comment describes the owner; if not, the next
    *   candidate's may.
    */
@@ -2456,8 +2456,8 @@ class Converter {
    * the summary, `@remarks`, `@returns` and parameter descriptions of the
    * declaration it names.
    *
-   * @param declaration The declaration.
-   * @param done The declarations already given theirs, against cycles.
+   * @param declaration - The declaration.
+   * @param done - The declarations already given theirs, against cycles.
    */
   private inherit(declaration: Declaration, done: Set<Declaration>): void {
     if (done.has(declaration)) return;
@@ -2591,9 +2591,9 @@ class Converter {
   }
 
   /**
-   * @param candidates Declarations with a name, such as a function and the
+   * @param candidates - Declarations with a name, such as a function and the
    *   namespace merged into it, or references to them.
-   * @param member The name looked up in it next, if any.
+   * @param member - The name looked up in it next, if any.
    * @returns The first that has the member, or else the first.
    */
   private withMember(
@@ -2628,10 +2628,10 @@ class Converter {
    * Resolves the target of a `{@link}`: a URL, or a name as TypeDoc's
    * declaration references write it (`Foo.bar`, `Foo#bar`, `module!Foo`).
    *
-   * @param reference The link's target.
-   * @param context The declaration the comment is on; none for comments of
+   * @param reference - The link's target.
+   * @param context - The declaration the comment is on; none for comments of
    *   undocumented bases, whose links resolve in their file.
-   * @param file The file the comment is in.
+   * @param file - The file the comment is in.
    * @returns The target.
    */
   private resolveLink(
@@ -2779,8 +2779,8 @@ class Converter {
    * Removes what a hiding tag marks, then what that leaves empty: functions
    * and methods without signatures, and accessors without get and set.
    *
-   * @param declaration A declaration whose contents to hide.
-   * @param kept Collects the IDs of the declarations kept.
+   * @param declaration - A declaration whose contents to hide.
+   * @param kept - Collects the IDs of the declarations kept.
    */
   private hide(declaration: Declaration, kept: Set<number>): void {
     kept.add(declaration.id);
@@ -2848,9 +2848,9 @@ class Converter {
   }
 
   /**
-   * @param signature A signature whose parameters and types to hide in.
-   * @param kept Collects the IDs of the declarations kept.
-   * @param shouldKeepParameters Whether to keep hidden parameters.
+   * @param signature - A signature whose parameters and types to hide in.
+   * @param kept - Collects the IDs of the declarations kept.
+   * @param shouldKeepParameters - Whether to keep hidden parameters.
    */
   private hideSignature(
     signature: Signature,
@@ -2871,8 +2871,8 @@ class Converter {
   /**
    * Hides in the object and function types nested in types.
    *
-   * @param value Types, or what holds them (parameters, lists).
-   * @param kept Collects the IDs of the declarations kept.
+   * @param value - Types, or what holds them (parameters, lists).
+   * @param kept - Collects the IDs of the declarations kept.
    */
   private hideInTypes(value: unknown, kept: Set<number>): void {
     if (typeof value !== "object" || value === null) return;
@@ -2891,7 +2891,7 @@ class Converter {
    * and numbers (`{ readonly a: "a" }`, `Readonly<{ a: 0 }>`, `{ a: number }`),
    * as an enum.
    *
-   * @param declaration A declaration.
+   * @param declaration - A declaration.
    */
   private applyTags(declaration: Declaration): void {
     if (
@@ -2934,7 +2934,7 @@ class Converter {
 }
 
 /**
- * @param declaration A variable or property.
+ * @param declaration - A variable or property.
  * @returns The members of its object type, also as `Readonly<…>`, which
  *   `Object.freeze` returns.
  */
@@ -2947,7 +2947,7 @@ function objectMembers(declaration: Declaration): Declaration[] | undefined {
 }
 
 /**
- * @param group Members sharing a name.
+ * @param group - Members sharing a name.
  * @returns Whether they are a class's constructor.
  */
 function isConstructorGroup(group: MemberGroup): boolean {
@@ -2959,8 +2959,8 @@ function isConstructorGroup(group: MemberGroup): boolean {
  * Adds a base to the members a group overrides, after those it has: comments
  * are looked up in order.
  *
- * @param group Members.
- * @param base Members of a base type with their name.
+ * @param group - Members.
+ * @param base - Members of a base type with their name.
  */
 function appendBase(group: MemberGroup, base: MemberGroup): void {
   let last = group;
@@ -2969,14 +2969,14 @@ function appendBase(group: MemberGroup, base: MemberGroup): void {
 }
 
 /**
- * @param groups Members of a class or another type.
+ * @param groups - Members of a class or another type.
  * @returns Those of its instances: neither static nor constructors.
  */
 const instanceMembers = (groups: MemberGroup[]): MemberGroup[] =>
   groups.filter((group) => !group.isStatic && !isConstructorGroup(group));
 
 /**
- * @param item A declaration or signature.
+ * @param item - A declaration or signature.
  * @returns Where its parameters are: properties of function types describe
  *   them on their types.
  */
@@ -2989,7 +2989,7 @@ function signatureOf(item: Declaration | Signature): Declaration | Signature {
 /**
  * Documents what entry points export.
  *
- * @param options The entry points, and how to document them.
+ * @param options - The entry points, and how to document them.
  * @returns The project.
  */
 export function convert(options: ConvertOptions): Project {

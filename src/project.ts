@@ -63,7 +63,7 @@ export interface Config {
 /**
  * Typed configuration, for `typeref.config.ts`.
  *
- * @param config The configuration.
+ * @param config - The configuration.
  * @returns The configuration.
  */
 export const defineConfig = (config: Config): Config => config;
@@ -78,14 +78,14 @@ interface PackageJson {
 }
 
 /**
- * @param json A `package.json`.
+ * @param json - A `package.json`.
  * @returns Whether npm keeps the package from being published: it takes any
  *   truthy `private`, such as parse5's `"true"`.
  */
 const isPrivate = (json: PackageJson): boolean => Boolean(json.private);
 
 /**
- * @param directory A directory.
+ * @param directory - A directory.
  * @returns The `package.json` in it.
  */
 function readPackage(directory: string): PackageJson {
@@ -95,7 +95,7 @@ function readPackage(directory: string): PackageJson {
 }
 
 /**
- * @param directory A directory.
+ * @param directory - A directory.
  * @returns The README in it, spelled any way (`Readme.md`) as GitHub and npm
  *   find it.
  */
@@ -108,8 +108,8 @@ function findReadme(directory: string): string | undefined {
 }
 
 /**
- * @param root The project's directory.
- * @param readme The README configured: a path, or `false` for none.
+ * @param root - The project's directory.
+ * @param readme - The README configured: a path, or `false` for none.
  * @returns The README's path, if the project has one.
  */
 export function readmePath(
@@ -121,9 +121,9 @@ export function readmePath(
 }
 
 /**
- * @param target A declaration or project to give a README.
- * @param path The README's path.
- * @param sources Where to find the README in its repository.
+ * @param target - A declaration or project to give a README.
+ * @param path - The README's path.
+ * @param sources - Where to find the README in its repository.
  */
 function addReadme(
   target: { readme?: string; readmeUrl?: string },
@@ -138,7 +138,7 @@ function addReadme(
 }
 
 /**
- * @param exports A package's `exports`.
+ * @param exports - A package's `exports`.
  * @returns The subpaths it exports, without patterns.
  */
 function subpaths(exports: unknown): string[] {
@@ -153,10 +153,10 @@ function subpaths(exports: unknown): string[] {
 /**
  * Finds the entry points of a package.
  *
- * @param directory The package's directory.
- * @param program The program to resolve modules with.
- * @param requested The entry points to document, if not all.
- * @param isOptional Whether a package may have none, as workspaces found
+ * @param directory - The package's directory.
+ * @param program - The program to resolve modules with.
+ * @param requested - The entry points to document, if not all.
+ * @param isOptional - Whether a package may have none, as workspaces found
  *   by themselves may.
  * @returns The entry points.
  */
@@ -224,9 +224,9 @@ function entryPoints(
 /**
  * Documents the packages a configuration names.
  *
- * @param path The project's directory.
- * @param config The configuration.
- * @param symbols The indexes of the docs of dependencies, by package name.
+ * @param path - The project's directory.
+ * @param config - The configuration.
+ * @param symbols - The indexes of the docs of dependencies, by package name.
  * @returns The project.
  */
 export function loadProject(

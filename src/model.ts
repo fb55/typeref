@@ -45,8 +45,8 @@ export const kindOrder: readonly Kind[] = [
 ];
 
 /**
- * @param left A declaration.
- * @param right Another declaration.
+ * @param left - A declaration.
+ * @param right - Another declaration.
  * @returns Their order: by kind, instance members first, then by name.
  */
 export function compareDeclarations(
@@ -72,7 +72,7 @@ const mergedKinds: Kind[] = [
 ];
 
 /**
- * @param kind A declaration's kind.
+ * @param kind - A declaration's kind.
  * @returns Its rank among merged declarations; other kinds rank last.
  */
 export function mergedRank(kind: Kind): number {

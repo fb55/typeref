@@ -8,8 +8,8 @@ import type { Declaration, Project } from "../src/model.ts";
 /**
  * Documents fixtures, as entry points of one package.
  *
- * @param names The fixtures' names.
- * @param options More options for the conversion.
+ * @param names - The fixtures' names.
+ * @param options - More options for the conversion.
  * @returns The project.
  */
 export function fixture(
@@ -34,8 +34,8 @@ export function fixture(
 /**
  * Finds a declaration by its dotted path, from the project's top level.
  *
- * @param project The project.
- * @param path The path, e.g. `Base.method`.
+ * @param project - The project.
+ * @param path - The path, e.g. `Base.method`.
  * @returns The declaration.
  */
 export function query(project: Project, path: string): Declaration {

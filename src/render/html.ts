@@ -70,8 +70,8 @@ const languages = [
 const assets = new URL("../../assets/", import.meta.url);
 
 /**
- * @param sources A declaration's sources.
- * @param inline Show only the link beside a member name.
+ * @param sources - A declaration's sources.
+ * @param inline - Show only the link beside a member name.
  * @returns Where the first one is, linked to its repository if possible.
  */
 function definedIn(
@@ -166,7 +166,7 @@ const restoreNavigation = `try {
 } catch {}`;
 
 /**
- * @param name A name, such as `getDocumentTypeNodeName` or `parse5-sax-parser`.
+ * @param name - A name, such as `getDocumentTypeNodeName` or `parse5-sax-parser`.
  * @returns It, able to break between its words in narrow columns.
  */
 function breakable(name: string): (Result | string)[] {
@@ -199,7 +199,7 @@ const tag = new RegExp(
 );
 
 /**
- * @param id A second ID for a heading.
+ * @param id - A second ID for a heading.
  * @returns A native fragment target at the same location.
  */
 function fragmentAlias(id: string): Element {
@@ -423,7 +423,7 @@ class HtmlWriter {
   }
 
   /**
-   * @param member A declaration in an index.
+   * @param member - A declaration in an index.
    * @returns Where it is documented: for re-exports of dependencies, in
    *   their docs.
    */
@@ -457,7 +457,7 @@ class HtmlWriter {
   }
 
   /**
-   * @param heading A heading.
+   * @param heading - A heading.
    * @returns The heading; the README's title shares its row with the link to
    *   the API.
    */
@@ -797,7 +797,7 @@ class HtmlWriter {
   }
 
   /**
-   * @param title A section's title.
+   * @param title - A section's title.
    * @returns The ID of its heading on the current page.
    */
   private sectionAnchor(title: string): string {
@@ -868,8 +868,8 @@ class HtmlWriter {
   }
 
   /**
-   * @param declaration A class, interface or enum.
-   * @param section A category of its members.
+   * @param declaration - A class, interface or enum.
+   * @param section - A category of its members.
    * @returns The page of the category.
    */
   private categoryPage(declaration: Declaration, section: Section): Result {
@@ -882,8 +882,8 @@ class HtmlWriter {
   }
 
   /**
-   * @param section A section of members.
-   * @param url The page it has, if any.
+   * @param section - A section of members.
+   * @param url - The page it has, if any.
    * @returns An index of the section's members.
    */
   private sectionIndex(section: Section, url?: string): Result {
@@ -1085,7 +1085,7 @@ class HtmlWriter {
   }
 
   /**
-   * @param declaration A class, interface or enum.
+   * @param declaration - A class, interface or enum.
    * @returns Its declaration, as code: `class A<T> extends B`.
    */
   private declarationSignature(declaration: Declaration): Result | undefined {
@@ -1161,10 +1161,10 @@ class HtmlWriter {
   }
 
   /**
-   * @param declaration A declaration with signatures.
-   * @param level The level of their details' headings.
-   * @param prefix A keyword before each, such as `function`.
-   * @param isSourceShown Whether each shows its source: not when the
+   * @param declaration - A declaration with signatures.
+   * @param level - The level of their details' headings.
+   * @param prefix - A keyword before each, such as `function`.
+   * @param isSourceShown - Whether each shows its source: not when the
    *   declaration's heading shows the only one.
    * @returns The signatures.
    */
@@ -1240,7 +1240,7 @@ class HtmlWriter {
   }
 
   /**
-   * @param declaration A class or interface.
+   * @param declaration - A class or interface.
    * @returns Where Node.js documents the members it inherits, also through
    *   its bases, which are not listed here.
    */
@@ -1414,8 +1414,8 @@ class HtmlWriter {
 /**
  * Renders a project as an HTML site.
  *
- * @param project The project.
- * @param options How to render it.
+ * @param project - The project.
+ * @param options - How to render it.
  * @returns The files, by path.
  */
 export async function renderHtml(

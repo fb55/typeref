@@ -9,6 +9,7 @@ const fixtures = join(import.meta.dirname, "fixtures");
 describe("loadProject", () => {
   it("documents each subpath of a package's exports that has types", () => {
     const project = loadProject(join(fixtures, "package"));
+
     expect([
       project.name,
       project.version,
@@ -56,6 +57,7 @@ describe("loadProject", () => {
       kind: "url",
       url: "https://dep.example/interfaces/Dep.html",
     };
+
     // Types, and links through re-exports.
     expect([signature.returns, signature.comment!.summary[1]]).toMatchObject([
       { target },
@@ -81,6 +83,7 @@ describe("loadProject", () => {
     const [signature] = project.modules[0].children!.find(
       (child) => child.name === "use",
     )!.signatures!;
+
     // What the index does not list is not linked.
     expect(
       signature.parameters.map((parameter) =>
@@ -98,6 +101,7 @@ describe("loadProject", () => {
 
   it("places declarations whose sources are not on disk in their files", () => {
     const project = loadProject(join(fixtures, "remote-map"));
+
     expect(project.modules[0].children![0].sources).toStrictEqual([
       { file: "index.d.ts", line: 1 },
     ]);
@@ -109,6 +113,7 @@ describe("loadProject", () => {
       project.modules[0]
         .children!.find((child) => child.name === parent)!
         .children!.find((child) => child.name === name)!.sources;
+
     expect([
       member("Derived", "constructor"),
       member("Derived", "method"),
@@ -126,6 +131,7 @@ describe("loadProject", () => {
 
   it("documents subpaths exporting the same file as their own modules", () => {
     const [main, alias] = loadProject(join(fixtures, "aliased")).modules;
+
     expect([
       [main.name, main.children!.map((child) => child.kind)],
       [alias.name, alias.children!.map((child) => child.target)],
@@ -140,6 +146,7 @@ describe("loadProject", () => {
       entryPoints: ["./sub"],
       readme: false,
     });
+
     expect([
       project.readme,
       project.modules.map((module) => module.name),
@@ -150,6 +157,7 @@ describe("loadProject", () => {
     const project = loadProject(join(fixtures, "linked"), {
       entryPoints: ["./lib/other"],
     });
+
     expect(
       project.modules[0].children!.map((child) => child.name),
     ).toStrictEqual(["other"]);
@@ -172,6 +180,7 @@ describe("loadProject", () => {
       packages: ["packages/*"],
     });
     const [one, two] = project.modules;
+
     expect([
       project.modules.map((module) => [module.name, module.readme]),
       two.children![0].signatures![0].returns,

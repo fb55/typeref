@@ -106,7 +106,7 @@ export interface TyperefLoader {
 }
 
 /**
- * @param path A page's path, such as `classes/Cheerio.md`.
+ * @param path - A page's path, such as `classes/Cheerio.md`.
  * @returns Its entry's ID: lowercase, as sites serve the pages, without the
  *   extension (`classes/cheerio`).
  */
@@ -115,8 +115,8 @@ function idOf(path: string): string {
 }
 
 /**
- * @param page A page.
- * @param project The project's name.
+ * @param page - A page.
+ * @param project - The project's name.
  * @returns What the page documents.
  */
 function describe(
@@ -135,7 +135,7 @@ function describe(
  * other where the site serves them: `/docs/api/classes/cheerio/`. In
  * development, it updates when the declaration files change.
  *
- * @param options The package and its configuration.
+ * @param options - The package and its configuration.
  * @returns The loader.
  */
 export function typerefLoader(options: TyperefLoaderOptions): TyperefLoader {

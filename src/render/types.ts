@@ -49,7 +49,7 @@ const Precedence = {
 type Precedence = (typeof Precedence)[keyof typeof Precedence];
 
 /**
- * @param type A type.
+ * @param type - A type.
  * @returns How tightly it binds.
  */
 function precedenceOf(type: Type): Precedence {
@@ -120,8 +120,8 @@ export class TypePrinter {
   }
 
   /**
-   * @param type A type.
-   * @param minimum How tightly the type must bind where it is written.
+   * @param type - A type.
+   * @param minimum - How tightly the type must bind where it is written.
    * @returns The printer.
    */
   type(type: Type, minimum: Precedence = Precedence.Conditional): this {
@@ -292,8 +292,8 @@ export class TypePrinter {
   }
 
   /**
-   * @param parameter A type parameter.
-   * @param isFull Whether to print its constraint and default.
+   * @param parameter - A type parameter.
+   * @param isFull - Whether to print its constraint and default.
    * @returns The printer, with the parameter: `in T extends U = V`.
    */
   typeParameter(parameter: TypeParameter, isFull = false): this {
@@ -312,7 +312,7 @@ export class TypePrinter {
   }
 
   /**
-   * @param flags A member's flags.
+   * @param flags - A member's flags.
    * @returns The printer, with the member's modifiers in TypeScript's order.
    */
   modifiers(flags: Flags): this {
@@ -328,7 +328,7 @@ export class TypePrinter {
   }
 
   /**
-   * @param name A property's name.
+   * @param name - A property's name.
    * @returns The printer, with the name as a key: quoted unless it is an
    *   identifier, a number or computed (`[iterator]`). `new` is quoted, which
    *   tells methods named so from construct signatures.
@@ -342,7 +342,7 @@ export class TypePrinter {
   }
 
   /**
-   * @param signature An index signature.
+   * @param signature - An index signature.
    * @returns The printer, with the signature: `readonly [key: K]: T`.
    */
   indexSignature(signature: Signature): this {
@@ -382,11 +382,11 @@ export class TypePrinter {
   /**
    * Prints a signature: `name<T>(a: A): R`.
    *
-   * @param signature The signature.
-   * @param name The name to print, if not the signature's.
-   * @param isInline Whether it is part of a type, which then shows the type
+   * @param signature - The signature.
+   * @param name - The name to print, if not the signature's.
+   * @param isInline - Whether it is part of a type, which then shows the type
    *   parameters' constraints and defaults too.
-   * @param multiline Whether to put each parameter on its own line.
+   * @param multiline - Whether to put each parameter on its own line.
    * @returns The printer.
    */
   signature(
@@ -448,8 +448,8 @@ export class TypePrinter {
 }
 
 /**
- * @param print Prints to a printer.
- * @param options How to print.
+ * @param print - Prints to a printer.
+ * @param options - How to print.
  * @returns The printed tokens.
  */
 export function tokens(
@@ -462,7 +462,7 @@ export function tokens(
 }
 
 /**
- * @param tokenList Tokens.
+ * @param tokenList - Tokens.
  * @returns Their text.
  */
 export const plain = (tokenList: Token[]): string =>

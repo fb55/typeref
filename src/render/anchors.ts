@@ -18,7 +18,7 @@ export class PageAnchors {
   readonly used: Set<string> = new Set<string>();
 
   /**
-   * @param name A reflection name or heading.
+   * @param name - A reflection name or heading.
    * @returns A unique fragment ID using TypeDoc's spelling.
    */
   slug(name: string): string {
@@ -41,8 +41,8 @@ export class PageAnchors {
   /**
    * Reserves a page's reflection IDs before allocating any heading IDs.
    *
-   * @param declaration The page's declaration, if it has one.
-   * @param children The declarations contained on the page.
+   * @param declaration - The page's declaration, if it has one.
+   * @param children - The declarations contained on the page.
    */
   reserve(declaration: Declaration | undefined, children: Declaration[]): void {
     if (declaration) {

@@ -32,9 +32,9 @@ interface SourceText {
 const lineBreak = /\r\n?|[\n\u2028\u2029]/gu;
 
 /**
- * @param source A source file.
- * @param line The line of a block comment's start, starting at 0.
- * @param column The column of its start.
+ * @param source - A source file.
+ * @param line - The line of a block comment's start, starting at 0.
+ * @param column - The column of its start.
  * @returns The line of the code after the comment, past whitespace and
  *   other comments, starting at 0; `undefined` without a block comment there,
  *   or code after it.
@@ -67,7 +67,7 @@ export class Sources {
   >();
 
   /**
-   * @param declarationFile The `.d.ts` file.
+   * @param declarationFile - The `.d.ts` file.
    * @returns Its declaration map, if it has one.
    */
   private getMap(declarationFile: string): TraceMap | undefined {
@@ -82,8 +82,8 @@ export class Sources {
   }
 
   /**
-   * @param map A declaration map.
-   * @param index One of its sources.
+   * @param map - A declaration map.
+   * @param index - One of its sources.
    * @returns The source's text, from the map or else the file, and where its
    *   lines start; `undefined` if it cannot be read.
    */
@@ -120,11 +120,11 @@ export class Sources {
   /**
    * Maps a position in a declaration file to its source.
    *
-   * @param file The declaration file.
-   * @param line The line, starting at 0.
-   * @param column The column, starting at 0.
-   * @param lastLine The declaration's last line, to look for a mapping until.
-   * @param commentLine The first line of the declaration's comment, if it has
+   * @param file - The declaration file.
+   * @param line - The line, starting at 0.
+   * @param column - The column, starting at 0.
+   * @param lastLine - The declaration's last line, to look for a mapping until.
+   * @param commentLine - The first line of the declaration's comment, if it has
    *   one, to place declarations by when they have no mappings.
    * @returns The source file and line (starting at 1); the declaration file's
    *   when it has no map.
@@ -179,8 +179,8 @@ export class Sources {
   }
 
   /**
-   * @param file A source file.
-   * @param line Its line, starting at 1.
+   * @param file - A source file.
+   * @param line - Its line, starting at 1.
    * @returns A link to the line in the file's repository, at the checked-out
    *   commit; `undefined` outside of repositories on GitHub or GitLab.
    */
@@ -190,7 +190,7 @@ export class Sources {
   }
 
   /**
-   * @param file A file.
+   * @param file - A file.
    * @returns A link to the file in its repository, at the checked-out
    *   commit; `undefined` outside of repositories on GitHub or GitLab, and
    *   for installed dependencies.

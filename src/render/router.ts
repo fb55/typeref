@@ -65,7 +65,7 @@ const splittable = new Set<Kind>(["Class", "Interface", "Enum"]);
 /**
  * Replaces characters that are not safe in file names, as TypeDoc does.
  *
- * @param name A name.
+ * @param name - A name.
  * @returns The name, safe in URLs and file names.
  */
 function normalize(name: string): string {
@@ -76,7 +76,7 @@ function normalize(name: string): string {
  * A project with one entry point shows its exports, not the module, at the
  * top level.
  *
- * @param project The project.
+ * @param project - The project.
  * @returns The declarations at the top level.
  */
 export function topLevel(project: Project): Declaration[] {
@@ -86,8 +86,8 @@ export function topLevel(project: Project): Declaration[] {
 }
 
 /**
- * @param left A declaration.
- * @param right Another declaration.
+ * @param left - A declaration.
+ * @param right - Another declaration.
  * @returns Their order: static members first.
  */
 function staticFirst(left: Declaration, right: Declaration): number {
@@ -97,7 +97,7 @@ function staticFirst(left: Declaration, right: Declaration): number {
 }
 
 /**
- * @param declaration A declaration.
+ * @param declaration - A declaration.
  * @returns The members of its object type, documented on its page if it has
  *   one (type aliases and variables do).
  */
@@ -131,9 +131,9 @@ export class Router {
   private readonly project: Project;
 
   /**
-   * @param project The project.
-   * @param extension The pages' extension, including its dot.
-   * @param options How to divide the documentation into pages.
+   * @param project - The project.
+   * @param extension - The pages' extension, including its dot.
+   * @param options - How to divide the documentation into pages.
    */
   constructor(
     project: Project,
@@ -201,7 +201,7 @@ export class Router {
   }
 
   /**
-   * @param member A member with an HTML fragment.
+   * @param member - A member with an HTML fragment.
    * @returns The fragment originally used by typeref.
    */
   legacyAnchor(member: Declaration): string | undefined {
@@ -209,8 +209,8 @@ export class Router {
   }
 
   /**
-   * @param declaration A declaration.
-   * @param ancestor A module, namespace, class or other container.
+   * @param declaration - A declaration.
+   * @param ancestor - A module, namespace, class or other container.
    * @returns Whether the declaration is documented inside the ancestor.
    */
   isWithin(declaration: Declaration, ancestor: Declaration): boolean {
@@ -218,7 +218,7 @@ export class Router {
   }
 
   /**
-   * @param declaration A declaration.
+   * @param declaration - A declaration.
    * @returns Its containers, starting at the module.
    */
   ancestors(declaration: Declaration): Declaration[] {
@@ -234,7 +234,7 @@ export class Router {
   }
 
   /**
-   * @param declaration A declaration with a page.
+   * @param declaration - A declaration with a page.
    * @returns Its name qualified by its module or namespace, as on the hierarchy page.
    */
   qualifiedName(declaration: Declaration): string {
@@ -402,7 +402,7 @@ export class Router {
   }
 
   /**
-   * @param member A member documented on the page of its category.
+   * @param member - A member documented on the page of its category.
    * @returns Its anchor in the index of the categories' pages.
    */
   indexAnchor(member: Declaration): string | undefined {
@@ -410,7 +410,7 @@ export class Router {
   }
 
   /**
-   * @param member A member documented on the page of its category.
+   * @param member - A member documented on the page of its category.
    * @returns The anchor typeref originally gave it in the index of the
    *   categories' pages, if TypeDoc's differs.
    */
@@ -419,7 +419,7 @@ export class Router {
   }
 
   /**
-   * @param declaration A class, interface or enum.
+   * @param declaration - A class, interface or enum.
    * @returns The pages of its members' categories, if they have pages.
    */
   categoryPages(declaration: Declaration): Page[] | undefined {
@@ -427,7 +427,7 @@ export class Router {
   }
 
   /**
-   * @param declaration A declaration.
+   * @param declaration - A declaration.
    * @returns Whether it is a member of an object type, which Markdown lists
    *   in a table.
    */
@@ -438,8 +438,8 @@ export class Router {
   /**
    * Makes a unique anchor on a page, as GitHub and Astro do.
    *
-   * @param page The page.
-   * @param text The heading the anchor is for.
+   * @param page - The page.
+   * @param text - The heading the anchor is for.
    * @returns The anchor.
    */
   anchor(page: string, text: string): string {
@@ -454,7 +454,7 @@ export class Router {
   }
 
   /**
-   * @param id A declaration's ID.
+   * @param id - A declaration's ID.
    * @returns The declaration, if it is documented.
    */
   get(id: number): Declaration | undefined {
@@ -462,7 +462,7 @@ export class Router {
   }
 
   /**
-   * @param declaration A declaration.
+   * @param declaration - A declaration.
    * @returns Its URL, relative to the output directory: its page's, with an
    *   anchor for members. References link to what they reference.
    */
@@ -479,7 +479,7 @@ export class Router {
   }
 
   /**
-   * @param declaration A declaration.
+   * @param declaration - A declaration.
    * @returns Whether it has a page of its own.
    */
   hasPage(declaration: Declaration): boolean {
@@ -489,8 +489,8 @@ export class Router {
   }
 
   /**
-   * @param from The page a link is on.
-   * @param to The URL it links to, relative to the output directory.
+   * @param from - The page a link is on.
+   * @param to - The URL it links to, relative to the output directory.
    * @returns The URL relative to the page.
    */
   static relative(from: string, to: string): string {
