@@ -65,7 +65,7 @@ export type LinkResolver = (reference: string) => Target | undefined;
  * Removes the comment's delimiters, the stars starting its lines and the
  * indentation of lines without stars.
  *
- * @param raw The comment, from `/*` to `*\/`.
+ * @param raw - The comment, from `/*` to `*\/`.
  * @returns The comment's text.
  */
 function stripDelimiters(raw: string): string {
@@ -91,7 +91,7 @@ type Token =
 /**
  * Splits comment text into text, code, block or modifier tags and inline tags.
  *
- * @param text The text of the comment.
+ * @param text - The text of the comment.
  * @yields The tokens, in order.
  */
 function* tokenize(text: string): Generator<Token> {
@@ -190,7 +190,7 @@ function* tokenize(text: string): Generator<Token> {
 }
 
 /**
- * @param code A fenced block.
+ * @param code - A fenced block.
  * @returns The block, with `*\/` written as comments must escape it.
  */
 const unescapeCode = (code: string): string =>
@@ -199,7 +199,7 @@ const unescapeCode = (code: string): string =>
 /**
  * Removes whitespace at the start and end of content, and merges text.
  *
- * @param parts The content.
+ * @param parts - The content.
  * @returns The content, trimmed.
  */
 function trim(parts: Part[]): Part[] {
@@ -223,7 +223,7 @@ function trim(parts: Part[]): Part[] {
  * Takes the name off the content of a `@param`-like tag: `name`, `[name]` or
  * `[name = default]`, after a JSDoc type in braces and before a dash.
  *
- * @param text The start of the tag's content.
+ * @param text - The start of the tag's content.
  * @returns The name, and the text after it.
  */
 export function extractTagName(text: string): {
@@ -277,7 +277,7 @@ export function extractTagName(text: string): {
  * Splits a link's text into its target and label: `target | label`, or
  * `target label` as JSDoc writes it.
  *
- * @param text The text after the tag.
+ * @param text - The text after the tag.
  * @returns The target, and the label if one was given.
  */
 function splitLink(text: string): [string, string | undefined] {
@@ -294,8 +294,8 @@ function splitLink(text: string): [string, string | undefined] {
 /**
  * Parses a doc comment.
  *
- * @param raw The comment, from `/**` to `*\/`.
- * @param resolve Resolves the targets of links.
+ * @param raw - The comment, from `/**` to `*\/`.
+ * @param resolve - Resolves the targets of links.
  * @returns The comment.
  */
 export function parseComment(raw: string, resolve: LinkResolver): Comment {
@@ -377,7 +377,7 @@ export function parseComment(raw: string, resolve: LinkResolver): Comment {
 }
 
 /**
- * @param text Code written without code fences.
+ * @param text - Code written without code fences.
  * @returns The code as a TypeScript code block.
  */
 function asCode(text: string): Part {
@@ -387,7 +387,7 @@ function asCode(text: string): Part {
 /**
  * The text of the first paragraph of content: the summary shown in indexes.
  *
- * @param parts The content.
+ * @param parts - The content.
  * @returns The parts up to the first blank line.
  */
 export function firstParagraph(parts: Part[]): Part[] {

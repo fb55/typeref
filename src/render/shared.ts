@@ -86,8 +86,8 @@ export interface Section {
 }
 
 /**
- * @param comment A comment.
- * @param tag A block tag, including its `@`.
+ * @param comment - A comment.
+ * @param tag - A block tag, including its `@`.
  * @returns The plain text of each of the tag's blocks.
  */
 function tagTexts(comment: Comment | undefined, tag: string): string[] {
@@ -103,7 +103,7 @@ function tagTexts(comment: Comment | undefined, tag: string): string[] {
 }
 
 /**
- * @param declaration A declaration.
+ * @param declaration - A declaration.
  * @returns Its comment, or that of its first signature.
  */
 export function commentOf(declaration: Declaration): Comment | undefined {
@@ -118,8 +118,8 @@ export function commentOf(declaration: Declaration): Comment | undefined {
 /**
  * Overloads and accessors' getters and setters may each have a category.
  *
- * @param member A member.
- * @param tag The tag naming its sections: `@category` or `@group`.
+ * @param member - A member.
+ * @param tag - The tag naming its sections: `@category` or `@group`.
  * @returns The texts of the member's tags, without duplicates.
  */
 function titlesOf(member: Declaration, tag: string): string[] {
@@ -138,7 +138,7 @@ function titlesOf(member: Declaration, tag: string): string[] {
 }
 
 /**
- * @param members Members.
+ * @param members - Members.
  * @returns Whether any of them has a category.
  */
 export function isCategorized(members: Declaration[]): boolean {
@@ -146,9 +146,9 @@ export function isCategorized(members: Declaration[]): boolean {
 }
 
 /**
- * @param comment The comment of the sections' owner.
- * @param tag `@categoryDescription` or `@groupDescription`.
- * @param title A section's title.
+ * @param comment - The comment of the sections' owner.
+ * @param tag - `@categoryDescription` or `@groupDescription`.
+ * @param title - A section's title.
  * @returns The description of the section: the tag's text after its first
  *   line, which names the section.
  */
@@ -176,8 +176,8 @@ function describe(
  * Splits members into sections: their categories if any has one (`Other`
  * for the rest), otherwise their groups (by kind, or `@group`).
  *
- * @param members The members, in order.
- * @param owner The comment of their owner, which may describe the sections.
+ * @param members - The members, in order.
+ * @param owner - The comment of their owner, which may describe the sections.
  * @returns The sections, in order.
  */
 export function sections(members: Declaration[], owner?: Comment): Section[] {
@@ -211,8 +211,8 @@ export function sections(members: Declaration[], owner?: Comment): Section[] {
 }
 
 /**
- * @param members The declarations on the page.
- * @param owner The comment that may describe the sections.
+ * @param members - The declarations on the page.
+ * @param owner - The comment that may describe the sections.
  * @returns Sections in TypeDoc's default HTML render order.
  */
 export function htmlSections(
@@ -230,8 +230,8 @@ export function htmlSections(
 }
 
 /**
- * @param comment A comment.
- * @param options Whether to use TypeDoc's HTML tag names and headings.
+ * @param comment - A comment.
+ * @param options - Whether to use TypeDoc's HTML tag names and headings.
  * @returns Its block tags to show, with their titles.
  */
 export function blockTags(
@@ -283,7 +283,7 @@ export function blockTags(
  * Makes the text on the line of an `@example` tag, before its code, the
  * example's caption.
  *
- * @param content The tag's content.
+ * @param content - The tag's content.
  * @returns The content, with the caption in bold.
  */
 function caption(content: Part[]): Part[] {
@@ -302,7 +302,7 @@ function caption(content: Part[]): Part[] {
 }
 
 /**
- * @param comment A comment.
+ * @param comment - A comment.
  * @returns The content of its `@returns` tag.
  */
 export function returnsOf(comment: Comment | undefined): Part[] | undefined {
@@ -310,7 +310,7 @@ export function returnsOf(comment: Comment | undefined): Part[] | undefined {
 }
 
 /**
- * @param declaration A declaration.
+ * @param declaration - A declaration.
  * @returns Whether it is deprecated.
  */
 export function isDeprecated(declaration: Declaration): boolean {
@@ -324,9 +324,9 @@ export function isDeprecated(declaration: Declaration): boolean {
 /**
  * Parses comment text, Markdown, with its `{@link}` tags as links.
  *
- * @param parts The text.
- * @param link The URL of a link's target.
- * @param base A README's URL in its repository, for its relative links.
+ * @param parts - The text.
+ * @param link - The URL of a link's target.
+ * @param base - A README's URL in its repository, for its relative links.
  * @returns The Markdown tree.
  */
 export function markdownTree(
@@ -370,8 +370,8 @@ export function markdownTree(
  * Resolves a README's relative links and images where it is in its
  * repository: links to pages showing files, images to the files.
  *
- * @param tree The README.
- * @param base The README's URL.
+ * @param tree - The README.
+ * @param base - The README's URL.
  */
 function rebase(tree: Root, base: string): void {
   const nodes: Nodes[] = [];
@@ -412,8 +412,8 @@ function rebase(tree: Root, base: string): void {
  * Puts comment text on one line, for table cells and indexes: blocks are
  * joined by spaces, blocks other than paragraphs give their text.
  *
- * @param parts The text.
- * @param link The URL of a link's target.
+ * @param parts - The text.
+ * @param link - The URL of a link's target.
  * @returns The text's inline content.
  */
 export function inlineMarkdown(
@@ -434,7 +434,7 @@ export function inlineMarkdown(
 }
 
 /**
- * @param node A block.
+ * @param node - A block.
  * @returns Its text, with its list items and quoted blocks apart.
  */
 const blockText = (node: Nodes): string =>
@@ -445,7 +445,7 @@ const blockText = (node: Nodes): string =>
 /**
  * Turns the line breaks of inline content's text into spaces.
  *
- * @param node The content, of a tree parsed for this.
+ * @param node - The content, of a tree parsed for this.
  */
 function oneLine(node: PhrasingContent): void {
   if (node.type === "text" || node.type === "inlineCode") {
@@ -456,7 +456,7 @@ function oneLine(node: PhrasingContent): void {
 }
 
 /**
- * @param declaration A declaration.
+ * @param declaration - A declaration.
  * @returns The first paragraph of its summary, the description in indexes.
  */
 export function summaryOf(declaration: Declaration): Part[] {
@@ -464,7 +464,7 @@ export function summaryOf(declaration: Declaration): Part[] {
 }
 
 /**
- * @param declaration A function, method or variable of a function type.
+ * @param declaration - A function, method or variable of a function type.
  * @returns Its signatures.
  */
 export function signaturesOf(declaration: Declaration): Signature[] {
@@ -476,7 +476,7 @@ export function signaturesOf(declaration: Declaration): Signature[] {
 }
 
 /**
- * @param children The inline contents of a Markdown heading.
+ * @param children - The inline contents of a Markdown heading.
  * @returns Its text for TypeDoc's slugger, including image labels and omitting code and HTML.
  */
 export function headingText(children: PhrasingContent[]): string {

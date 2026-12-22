@@ -24,8 +24,8 @@ export interface SymbolIndex {
 export type Symbols = Map<string, string>;
 
 /**
- * @param text An index, as JSON.
- * @param base The index's URL.
+ * @param text - An index, as JSON.
+ * @param base - The index's URL.
  * @returns Its symbols' URLs, or nothing if it is not a valid index.
  */
 function parseIndex(text: string, base: string): Symbols | undefined {
@@ -67,7 +67,7 @@ interface Download {
 }
 
 /**
- * @param url An index's URL.
+ * @param url - An index's URL.
  * @returns The index; `null` if the site has none, nothing if it could not
  *   be fetched.
  */
@@ -83,8 +83,8 @@ async function download(url: string): Promise<Download | null | undefined> {
 }
 
 /**
- * @param file A file in the cache.
- * @param url The index's URL.
+ * @param file - A file in the cache.
+ * @param url - The index's URL.
  * @returns The index last fetched from it, if any.
  */
 function recall(file: string, url: string): Symbols | undefined {
@@ -101,8 +101,8 @@ function recall(file: string, url: string): Symbols | undefined {
 /**
  * Changes the cache if it can; builds work without it.
  *
- * @param file A file in the cache.
- * @param index The index to keep, or nothing to forget the last one.
+ * @param file - A file in the cache.
+ * @param index - The index to keep, or nothing to forget the last one.
  */
 function remember(file: string, index: Download | undefined): void {
   try {
@@ -122,8 +122,8 @@ function remember(file: string, index: Download | undefined): void {
  * have none, and sites answering 404 do not publish one. If an index cannot
  * be fetched, or is not valid, the one fetched last is used.
  *
- * @param links Links to the docs of dependencies, by package name.
- * @param cache The directory keeping the last indexes fetched.
+ * @param links - Links to the docs of dependencies, by package name.
+ * @param cache - The directory keeping the last indexes fetched.
  * @returns The indexes found, by package name.
  */
 export async function fetchSymbols(

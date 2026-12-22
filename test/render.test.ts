@@ -67,11 +67,13 @@ describe("renderMarkdown of READMEs", () => {
     const files = renderMarkdown(
       loadProject(join(fixtures, "monorepo"), { packages: ["packages/*"] }),
     );
+
     expect(files.get("modules/one.md")).toContain("# one");
   });
 
   it("writes READMEs as they are", () => {
     const readme = "    npm install my-library\n";
+
     expect(
       renderMarkdown({ name: "p", readme, modules: [] }).get("index.md"),
     ).toBe(readme);
@@ -122,6 +124,7 @@ describe("renderMarkdown of special cases", () => {
   it("writes pages for the categories of declarations with enough members", () => {
     const project = fixture(["rendering"]);
     const split = renderMarkdown(project, { categoryPages: 4 });
+
     expect([
       [...split.keys()].filter((path) => path.startsWith("interfaces/Multi")),
       split.get("interfaces/Multi.md"),
@@ -154,6 +157,7 @@ describe("renderMarkdown of special cases", () => {
       (child) => child.name === "Cache",
     )!;
     const declared = cache.children!.filter((child) => child.implicit !== true);
+
     expect([
       cache.children!.length - declared.length,
       [
@@ -174,6 +178,7 @@ describe("renderMarkdown of special cases", () => {
 
   it("describes a variable's function type once, with its comment's tags", () => {
     const page = files.get("variables/load.md")!;
+
     expect([
       page.includes("## Returns\n\n`number`\n\nThe count."),
       page.match(/^## See$/gmu)?.length,
@@ -195,6 +200,7 @@ describe("renderMarkdown of special cases", () => {
 
   it("documents index signatures of type aliases, keeping key types", () => {
     const page = files.get("types/Lookup.md")!;
+
     expect([
       page.includes("type Lookup = { [key: string]: number };"),
       page.includes("Values by key."),
@@ -212,6 +218,7 @@ describe("renderMarkdown of special cases", () => {
 describe("renderHtml", () => {
   it("points to the members Node.js documents for classes extending its own", async () => {
     const files = await renderHtml(fixture(["builtins"]));
+
     expect(files.get("classes/Stream.html")).toContain(
       '<p class="relation">Also has the members of <code><a class="n" href="https://nodejs.org/api/stream.html#class-streamtransform">Transform</a></code>, documented by Node.js.</p>',
     );
@@ -266,11 +273,13 @@ describe("renderHtml", () => {
         roots: [root],
       }),
     );
+
     expect(
       [...files.keys()]
         .filter((path) => path.includes("/") && path.endsWith(".html"))
         .toSorted(),
     ).toStrictEqual(paths);
+
     for (const [page, target] of links) {
       expect(files.get(page)).toContain(`href="${target}"`);
     }
@@ -278,6 +287,7 @@ describe("renderHtml", () => {
 
   it("documents the separate pages of merged type and value exports", async () => {
     const files = await renderHtml(fixture(["merged-type-value"]));
+
     expect(
       [...files.keys()]
         .filter((path) => /\/(?:I|Kind|merged(?:\.x)?)\.html$/u.test(path))
@@ -393,6 +403,7 @@ export declare namespace merged { const x: number }`,
       const named = (name: string) =>
         children.filter((child) => child.name === name);
       const paths = [...files.keys()];
+
       // `export type` exports only the interface.
       expect
         .soft(named("I").map((child) => child.kind))
@@ -442,12 +453,14 @@ export declare namespace merged { const x: number }`,
     const { symbols } = JSON.parse(files.get("symbols.json")!) as {
       symbols: Record<string, string>;
     };
+
     expect(symbols["Tool"]).toMatch(/^variables\//u);
   });
 
   it("shows the values of constants declared without types", async () => {
     const project = fixture(["round10-helpers"]);
     const files = await renderHtml(project);
+
     expect(files.get("variables/helper.html")).toContain(
       '<span class="n">helper</span> = <span class="l">1</span>',
     );
@@ -458,6 +471,7 @@ export declare namespace merged { const x: number }`,
 
   it("gives pages at the root a base URL that resolves to the site", async () => {
     const files = await renderHtml(fixture(["classes"]));
+
     expect([
       files.get("index.html")!.includes('<body data-base="./">'),
       files.get("classes/Base.html")!.includes('<body data-base="../">'),
@@ -467,6 +481,7 @@ export declare namespace merged { const x: number }`,
   it("keeps members' IDs apart from the layout's", async () => {
     const files = await renderHtml(fixture(["rendering"]));
     const page = files.get("interfaces/Layout.html")!;
+
     expect([
       page.includes('id="main"'),
       page.includes('<main id="Main-Content"'),
@@ -478,6 +493,7 @@ export declare namespace merged { const x: number }`,
     ["## A → B", "a--b"],
   ])("makes the ID of %s from its text, as GitHub does", async (readme, id) => {
     const files = await renderHtml({ name: "p", readme, modules: [] });
+
     expect(files.get("index.html")).toContain(`<h2 id="${id}">`);
   });
 
@@ -487,6 +503,7 @@ export declare namespace merged { const x: number }`,
       readme: "| a |\n| - |\n| b |",
       modules: [],
     });
+
     expect(files.get("index.html")).toContain(
       '<div class="table" tabindex="0" role="region" aria-label="Table"><table>',
     );
@@ -500,6 +517,7 @@ export declare namespace merged { const x: number }`,
       readmeUrl: "https://github.com/o/r/blob/abc/packages/p/README.md",
       modules: [],
     });
+
     expect(files.get("index.html")).toContain(
       '<a href="https://github.com/o/r/blob/abc/packages/p/docs/guide.md">Guide</a> <img src="https://github.com/o/r/raw/abc/packages/p/logo.png" alt="Logo"> <a href="#top">Top</a> <img src="https://github.com/o/r/raw/abc/packages/p/icon.png" alt="Icon"> <img src="https://github.com/o/r/raw/abc/root.png" alt="Root">',
     );
@@ -517,6 +535,7 @@ export declare namespace merged { const x: number }`,
       ["<h1 data=x=y>Title</h1>", false],
     ] as const) {
       const files = await renderHtml({ name: "project", readme, modules: [] });
+
       expect(files.get("index.html")!.includes("<h1>project</h1>")).toBe(
         generated,
       );
@@ -525,6 +544,7 @@ export declare namespace merged { const x: number }`,
 
   it("links the API reference next to the README, with titles apart", async () => {
     const files = await renderHtml({ name: "p", readme: "# p", modules: [] });
+
     expect([
       files
         .get("index.html")!
@@ -545,6 +565,7 @@ export declare namespace merged { const x: number }`,
     });
     const home = files.get("index.html")!;
     const links = /<nav class="toc".*?<\/nav>/u.exec(home)?.[0];
+
     expect(links).toContain('<a href="#usage">Usage</a>');
     expect(links).toContain('<a href="#usage-1">Usage</a>');
     expect(home).toContain('<h2 id="usage-1">Usage</h2>');
@@ -553,11 +574,13 @@ export declare namespace merged { const x: number }`,
 
   it("gives the headings of READMEs IDs", async () => {
     const files = await renderHtml(loadProject(join(fixtures, "package")));
+
     expect(files.get("index.html")).toContain('<h1 id="pkg">pkg</h1>');
   });
 
   it("links the headings of members of object types to their anchors", async () => {
     const files = await renderHtml(fixture(["rendering"]));
+
     expect(files.get("types/Hooks.html")).toMatch(
       // CamelCase names may break between their words.
       /<h3 class="member-name" id="onerror"><a class="anchor" href="#onerror">on<wbr>Error<\/a>/u,
@@ -566,6 +589,7 @@ export declare namespace merged { const x: number }`,
 
   it("publishes an index of its URLs by qualified name", async () => {
     const files = await renderHtml(fixture(["namespaces"]));
+
     expect(JSON.parse(files.get("symbols.json")!)).toMatchObject({
       version: 1,
       symbols: {
@@ -583,6 +607,7 @@ export declare namespace merged { const x: number }`,
     });
     const index = files.get("interfaces/Multi.html")!;
     const page = files.get("interfaces/Multi/b.html")!;
+
     expect([
       page,
       // Its navigation lists only the members on it, if any.
@@ -609,6 +634,7 @@ export declare namespace merged { const x: number }`,
 
   it("closes the type arguments of type parameters' constraints", async () => {
     const files = await renderHtml(fixture(["rendering"]));
+
     expect(files.get("functions/first.html")).toMatch(
       /ArrayLike<\/a>&#x3C;<span class="n">T<\/span>><\/code><\/dt>/u,
     );
@@ -616,6 +642,7 @@ export declare namespace merged { const x: number }`,
 
   it("sets what functions return apart from what follows", async () => {
     const files = await renderHtml(fixture(["rendering"]));
+
     expect(files.get("functions/first.html")).toContain(
       '<p class="returns"><code><span class="n">T</span></code></p><div class="returns-description"><p>The first item.</p></div>',
     );
@@ -623,6 +650,7 @@ export declare namespace merged { const x: number }`,
 
   it("keeps summaries' inline code within their sentences", async () => {
     const files = await renderHtml(fixture(["rendering"]));
+
     expect(files.get("index.html")).toContain(
       "<dd>Accepts a <code>function</code>.</dd>",
     );
@@ -631,6 +659,7 @@ export declare namespace merged { const x: number }`,
   it("documents a member of several categories once", async () => {
     const files = await renderHtml(fixture(["rendering"]));
     const page = files.get("interfaces/Multi.html")!;
+
     expect(page.match(/id="both"/gu)).toHaveLength(1);
   });
 
@@ -640,6 +669,7 @@ export declare namespace merged { const x: number }`,
     /static<\/span> <span[^>]*>get<\/span> <span[^>]*>count/u,
   ])("documents accessors with %s", async (text) => {
     const files = await renderHtml(fixture(["rendering"]));
+
     expect(files.get("classes/Cache.html")).toMatch(text);
   });
 
@@ -655,6 +685,7 @@ export declare namespace merged { const x: number }`,
       renderMarkdown(fixture(["rendering"])).get("types/Loader.md")!,
       html.get("types/Loader.html")!,
     ];
+
     expect(
       pages.map((page) => [
         page.includes("Loads by ID."),
@@ -669,6 +700,7 @@ export declare namespace merged { const x: number }`,
 
   it("indexes members of object types for search", async () => {
     const files = await renderHtml(fixture(["rendering"]));
+
     expect(JSON.parse(files.get("assets/search.json")!)).toContainEqual({
       name: "strict",
       kind: "Property",
@@ -679,6 +711,7 @@ export declare namespace merged { const x: number }`,
 
   it("links to members of object types on their aliases' pages", async () => {
     const files = await renderHtml(fixture(["rendering"]));
+
     expect([
       files
         .get("functions/configure.html")!
@@ -690,6 +723,7 @@ export declare namespace merged { const x: number }`,
   it("documents index signatures of type aliases", async () => {
     const files = await renderHtml(fixture(["rendering"]));
     const page = files.get("types/Lookup.html")!;
+
     expect([
       page.includes("<p>Values by key.</p>"),
       page.includes("<h2>Properties</h2>"),
@@ -698,6 +732,7 @@ export declare namespace merged { const x: number }`,
 
   it("documents index signatures", async () => {
     const files = await renderHtml(fixture(["rendering"]));
+
     expect(files.get("interfaces/Dictionary.html")).toMatch(
       /Values by name\.<\/p><p>The value\.<\/p>.*Example/su,
     );
@@ -705,6 +740,7 @@ export declare namespace merged { const x: number }`,
 
   it("indexes re-exports by their names for search", async () => {
     const files = await renderHtml(fixture(["exports"]));
+
     expect(JSON.parse(files.get("assets/search.json")!)).toContainEqual(
       expect.objectContaining({ name: "alias", kind: "Variable" }),
     );
@@ -747,6 +783,7 @@ export declare namespace merged { const x: number }`,
         },
       ],
     });
+
     expect(JSON.parse(files.get("assets/search.json")!)).toStrictEqual([
       { name: "Dep", kind: "Reference", url },
       { name: "pattern", kind: "Variable", url: "variables/pattern.html" },
@@ -755,6 +792,7 @@ export declare namespace merged { const x: number }`,
 
   it("writes pages, the search index and the assets", async () => {
     const files = await renderHtml(fixture(["classes"]));
+
     expect([
       [...files.keys()].filter((path) => path.startsWith("assets/")),
       (JSON.parse(files.get("assets/search.json")!) as unknown[]).slice(0, 2),
@@ -775,6 +813,7 @@ export declare namespace merged { const x: number }`,
   it("escapes code and links names to their pages", async () => {
     const files = await renderHtml(fixture(["classes"]));
     const page = files.get("classes/Derived.html")!;
+
     expect(page).toContain('<span class="k">extends</span>');
     expect(page).toContain(
       '<a class="n" href="Base.html">Base</a>&#x3C;<span class="t">string</span>>',
@@ -793,6 +832,7 @@ describe("module comments", () => {
 
   it("shows the comment of a single module on the HTML index", async () => {
     const files = await renderHtml(project);
+
     expect(files.get("index.html")).toContain("<p>Documented module</p>");
   });
 });
@@ -819,6 +859,7 @@ describe("accessors", () => {
     "shows the %s with its source and comment in HTML",
     async (comment, line) => {
       const files = await renderHtml(project);
+
       expect(files.get("classes/Accessors.html")).toContain(
         `</pre><p class="source">Defined in inherit-doc.ts:${line}</p><p>${comment}</p>`,
       );
@@ -832,6 +873,7 @@ describe("markdownTree", () => {
     ["@link", "a]b", { type: "text", value: "a]b" }],
   ])("links %s tags, keeping their labels and URLs", (tag, text, label) => {
     const url = "https://example.com/a_(b) c";
+
     expect(
       markdownTree(
         [{ kind: "inline-tag", tag, text, target: { kind: "url", url } }],
@@ -847,7 +889,7 @@ describe("markdownTree", () => {
 });
 
 /**
- * @param target A link's target.
+ * @param target - A link's target.
  * @returns The URL of a URL target.
  */
 const link = (target: Target): string | undefined =>
@@ -868,6 +910,7 @@ describe("comment Markdown", () => {
       ],
       link,
     ).children;
+
     expect(
       paragraph?.type === "paragraph" &&
         paragraph.children.map((child) => child.type),
@@ -894,7 +937,7 @@ describe("comment Markdown", () => {
 });
 
 /**
- * @param title A category's title.
+ * @param title - A category's title.
  * @returns A comment putting a member in the category.
  */
 function category(title: string): Comment {
@@ -957,6 +1000,7 @@ describe("TypeDoc HTML fragments", () => {
       ],
     });
     const lookup = files.get("functions/lookup.html")!;
+
     expect(lookup).toContain('<div class="signature-block" id="lookup">');
     expect(lookup).toContain('<div class="signature-block" id="lookup-1">');
     expect(lookup).toContain('<h2 id="lookup-2">Lookup</h2>');
@@ -968,6 +1012,7 @@ describe("TypeDoc HTML fragments", () => {
     );
 
     const options = files.get("interfaces/Options.html")!;
+
     expect(options).toContain(
       '<h2 id="properties-2"><span class="fragment-alias" id="properties-1"></span>Properties</h2>',
     );
@@ -993,6 +1038,7 @@ describe("TypeDoc HTML fragments", () => {
       modules: [],
     });
     const readme = files.get("index.html")!;
+
     expect(readme).toContain(
       '<h2 id="install-pkg"><span class="fragment-alias" id="install"></span>',
     );
@@ -1008,6 +1054,7 @@ describe("TypeDoc HTML fragments", () => {
   it("links to the default constructor of a class without a superclass", async () => {
     const files = await renderHtml(fixture(["rendering"]));
     const page = files.get("classes/Cache.html")!;
+
     expect(page).toContain('<h3 class="member-name" id="constructor">');
     expect(page).toContain(
       '<div class="signature-block" id="constructorcache">',
@@ -1017,6 +1064,7 @@ describe("TypeDoc HTML fragments", () => {
   it("links the hierarchy and marks the current page's module", async () => {
     const files = await renderHtml(fixture(["classes", "heritage"]));
     const search = JSON.parse(files.get("assets/search.json")!) as unknown[];
+
     expect([
       files
         .get("index.html")!
@@ -1047,6 +1095,7 @@ describe("TypeDoc HTML fragments", () => {
   it("writes the hierarchy with TypeDoc's qualified member IDs", async () => {
     const files = await renderHtml(fixture(["classes", "heritage"]));
     const hierarchy = files.get("hierarchy.html")!;
+
     expect(hierarchy).toContain(
       '<li id="classes.Base"><a href="classes/classes.Base.html">Base</a><ul>',
     );
@@ -1093,6 +1142,7 @@ describe("TypeDoc HTML fragments", () => {
       ],
     });
     const ids = files.get("hierarchy.html")!.match(/ id="[^"]*"/gu)!;
+
     expect(ids).toStrictEqual([...new Set(ids)]);
     expect(ids).toStrictEqual(
       expect.arrayContaining([' id="Main"', ' id="Search"', ' id="Site"']),
@@ -1116,6 +1166,7 @@ describe("TypeDoc HTML fragments", () => {
       .split("<span>")
       .slice(1)
       .map((line) => line.split(/<[^>]+>/u).join(""));
+
     expect(lines).toStrictEqual([
       "run(",
       "first,",
@@ -1161,6 +1212,7 @@ describe("TypeDoc HTML fragments", () => {
       ],
     });
     const page = files.get("interfaces/Methods.html")!;
+
     expect(page).toContain('<h3 class="member-name" id="new-value">');
     expect(page).toContain('<div class="signature-block" id="new-value-1">');
     expect(page).toContain('<dt id="new-valuet">');
@@ -1173,6 +1225,7 @@ describe("TypeDoc HTML fragments", () => {
       modules: [],
     });
     const readme = files.get("index.html")!;
+
     expect(readme).toContain('<h2 id="install-foo">Install');
     expect(readme).toContain(
       '<h2 id="install"><span class="fragment-alias" id="install-1"></span>Install</h2>',
@@ -1221,6 +1274,7 @@ describe("TypeDoc HTML fragments", () => {
       },
       { categoryPages: 2 },
     );
+
     expect(files.get("interfaces/Options.html")).toContain(
       '<dt id="a-b"><span class="fragment-alias" id="a--b"></span><a href="Options/a.html#a-b">',
     );

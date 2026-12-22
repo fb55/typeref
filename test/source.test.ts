@@ -26,6 +26,7 @@ describe("Sources", () => {
     const url = new Sources().url(join(root, "src", "a b.ts"), 3);
     const revision = git("rev-parse", "HEAD");
     rmSync(root, { recursive: true });
+
     expect(url).toBe(
       blob === undefined ? undefined : `${blob}/${revision}/src/a%20b.ts#L3`,
     );
@@ -54,6 +55,7 @@ describe("Sources", () => {
       },
     );
     rmSync(root, { recursive: true });
+
     expect(located).toStrictEqual([
       { file: "0.d.ts", line: 2 },
       { file: "missing.ts", line: 3 },

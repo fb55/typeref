@@ -11,7 +11,7 @@ const parse = (raw: string) => parseComment(raw, () => undefined);
 const text = (value: string) => [{ kind: "text", text: value }];
 
 /**
- * @param declaration A declaration.
+ * @param declaration - A declaration.
  * @returns The targets of the links in its summary.
  */
 const linkTargets = (declaration: Declaration) =>
@@ -20,7 +20,7 @@ const linkTargets = (declaration: Declaration) =>
   );
 
 /**
- * @param declaration A declaration.
+ * @param declaration - A declaration.
  * @returns A link target for it.
  */
 const to = (declaration: Declaration) => ({
@@ -29,8 +29,8 @@ const to = (declaration: Declaration) => ({
 });
 
 /**
- * @param declaration A declaration.
- * @param name The name of a member, or of a member of its object type.
+ * @param declaration - A declaration.
+ * @param name - The name of a member, or of a member of its object type.
  * @returns The member.
  */
 const member = (declaration: Declaration, name: string) => {
@@ -119,6 +119,7 @@ describe("@inheritDoc", () => {
 
   it("inherits the base member's comment without a target", () => {
     const [signature] = query(project, "Bar.member").signatures!;
+
     expect([
       signature.comment?.summary,
       signature.parameters[0].comment,
@@ -165,6 +166,7 @@ describe("modifier tags", () => {
     const accessors = query(project, "HiddenAccessors").children!.filter(
       (child) => child.kind === "Accessor",
     );
+
     expect(
       accessors.map((child) => [child.name, Boolean(child.setSignature)]),
     ).toStrictEqual([
@@ -218,6 +220,7 @@ describe("parameter comments", () => {
   // #2683
   it("describes a callback's parameters with the @param tags of its comment", () => {
     const [callback] = query(project, "action").signatures![0].parameters;
+
     expect([
       callback.comment,
       callback.type?.type === "function" &&
@@ -227,6 +230,7 @@ describe("parameter comments", () => {
 
   it("describes the parameters of a function type with @param tags", () => {
     const { type } = query(project, "Handler");
+
     expect(
       type?.type === "function" && type.signature.parameters[0].comment,
     ).toStrictEqual(text("The event."));
@@ -291,6 +295,7 @@ describe("links", () => {
         (declaration, step) => member(declaration, step),
         query(project, name),
       );
+
     expect(linkTargets(walk(from))).toStrictEqual([to(walk(path))]);
   });
 });
@@ -392,6 +397,7 @@ describe("heritage and members", () => {
   // #941
   it("sorts the members of object types, leaving out hidden ones", () => {
     const { type } = query(project, "Obj");
+
     expect(
       type?.type === "object" &&
         type.declaration.children!.map((child) => child.name),

@@ -95,8 +95,8 @@ const inlineCode = (value: string): InlineCode => ({
 });
 
 /**
- * @param url Where the label links to, if anywhere.
- * @param label The label.
+ * @param url - Where the label links to, if anywhere.
+ * @param label - The label.
  * @returns The label, linked to the URL.
  */
 const linked = (
@@ -111,8 +111,8 @@ const paragraph = (children: PhrasingContent[]): Paragraph => ({
 });
 
 /**
- * @param titles The titles of the columns.
- * @param rows The rows' cells.
+ * @param titles - The titles of the columns.
+ * @param rows - The rows' cells.
  * @returns A table.
  */
 const table = (titles: string[], rows: PhrasingContent[][][]): Table => ({
@@ -124,7 +124,7 @@ const table = (titles: string[], rows: PhrasingContent[][][]): Table => ({
 });
 
 /**
- * @param items The items' text.
+ * @param items - The items' text.
  * @returns A bulleted list.
  */
 const bullets = (items: PhrasingContent[][]): List => ({
@@ -138,7 +138,7 @@ const bullets = (items: PhrasingContent[][]): List => ({
 });
 
 /**
- * @param signatures A method's signatures.
+ * @param signatures - A method's signatures.
  * @returns Their type: a function type, or the intersection of overloads'.
  */
 function signaturesType(signatures: Signature[]): Type {
@@ -150,7 +150,7 @@ function signaturesType(signatures: Signature[]): Type {
 }
 
 /**
- * @param code Code.
+ * @param code - Code.
  * @returns A TypeScript code block.
  */
 const codeBlock = (code: string): Code => ({
@@ -160,7 +160,7 @@ const codeBlock = (code: string): Code => ({
 });
 
 /**
- * @param print Prints code.
+ * @param print - Prints code.
  * @returns The code as a TypeScript code block, without parameter types.
  */
 function printedCode(print: (printer: TypePrinter) => void): Code {
@@ -168,7 +168,7 @@ function printedCode(print: (printer: TypePrinter) => void): Code {
 }
 
 /**
- * @param sources A declaration's sources.
+ * @param sources - A declaration's sources.
  * @returns Where the first one is, linked to its repository if possible.
  */
 function definedIn(sources: Source[] | undefined): RootContent[] {
@@ -183,7 +183,7 @@ function definedIn(sources: Source[] | undefined): RootContent[] {
 }
 
 /**
- * @param declaration A declaration.
+ * @param declaration - A declaration.
  * @returns The heading of its page.
  */
 function pageTitle(declaration: Declaration): Heading {
@@ -274,7 +274,7 @@ class MarkdownWriter {
   }
 
   /**
-   * @param parts Comment text.
+   * @param parts - Comment text.
    * @returns The text for a table cell; `-` if there is none.
    */
   private cell(parts: Part[] | undefined): PhrasingContent[] {
@@ -283,7 +283,7 @@ class MarkdownWriter {
   }
 
   /**
-   * @param list Tokens of a type.
+   * @param list - Tokens of a type.
    * @returns The type as inline Markdown, each name as code.
    */
   private inline(list: Token[]): PhrasingContent[] {
@@ -326,8 +326,8 @@ class MarkdownWriter {
   }
 
   /**
-   * @param section A section of members.
-   * @param url The page it has, if any.
+   * @param section - A section of members.
+   * @param url - The page it has, if any.
    * @returns Its heading, linked to its page, and description.
    */
   private sectionHeading(section: Section, url?: string): RootContent[] {
@@ -339,8 +339,8 @@ class MarkdownWriter {
   }
 
   /**
-   * @param declaration A class, interface or enum.
-   * @param section A category of its members.
+   * @param declaration - A class, interface or enum.
+   * @param section - A category of its members.
    * @returns The page of the category.
    */
   private categoryPage(
@@ -826,8 +826,8 @@ class MarkdownWriter {
 /**
  * Renders a project as Markdown.
  *
- * @param project The project.
- * @param options How to render it.
+ * @param project - The project.
+ * @param options - How to render it.
  * @returns The files, by path.
  */
 export function renderMarkdown(
@@ -853,8 +853,8 @@ export interface MarkdownPage {
  * Renders a project as Markdown, for tools that need to know what each page
  * documents.
  *
- * @param project The project.
- * @param options How to render it.
+ * @param project - The project.
+ * @param options - How to render it.
  * @returns The pages, in order.
  */
 export function renderMarkdownPages(

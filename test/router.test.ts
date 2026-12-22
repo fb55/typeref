@@ -34,6 +34,7 @@ describe("Router", () => {
       ],
     };
     const router = new Router(project, ".html");
+
     expect([
       router.pages.map((page) => page.url),
       router.url(method),
@@ -50,6 +51,7 @@ describe("Router", () => {
       { name: "p", modules: [module("p", [])] },
       ".html",
     );
+
     expect([
       router.anchor("a.html", "_"),
       router.anchor("a.html", "!"),
@@ -64,6 +66,7 @@ describe("Router", () => {
       modules: [module("parse5", [tree]), module("parse5-sax-parser", [])],
     };
     const router = new Router(project, ".html");
+
     expect([
       router.pages.map((page) => page.url),
       router.url(tree),
@@ -87,6 +90,7 @@ describe("Router", () => {
       { name: "p", modules: [module("p", [target, external, internal])] },
       ".html",
     );
+
     expect([router.url(external), router.url(internal)]).toStrictEqual([
       undefined,
       "classes/Foo.html",

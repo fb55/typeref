@@ -16,13 +16,13 @@ results.addEventListener("click", (event) => {
 /** @type {Promise<Entry[]> | undefined} */
 let index;
 
-/** @param {string} text Message for the search status. */
+/** @param {string} text - Message for the search status. */
 function message(text) {
   results.replaceChildren();
   searchStatus.textContent = text;
 }
 
-/** @param {Entry} entry A matching symbol.
+/** @param {Entry} entry - A matching symbol.
  * @returns A search result. */
 function result(entry) {
   const item = document.createElement("li");
@@ -48,7 +48,7 @@ function result(entry) {
 }
 
 /**
- * @param {string} query What to search for.
+ * @param {string} query - What to search for.
  */
 async function search(query) {
   // A failed request is made again on the next search.
@@ -183,8 +183,8 @@ if (/Mac|iPhone|iPad/u.test(navigator.platform)) {
 }
 
 /**
- * @param {string} query Media query.
- * @param {(matches:boolean)=>void} listener Called now and on changes.
+ * @param {string} query - Media query.
+ * @param {(matches:boolean)=>void} listener - Called now and on changes.
  * @returns The live query.
  */
 function whenMatches(query, listener) {
@@ -199,8 +199,8 @@ const site = document.querySelector("#Site-Navigation");
 
 /**
  * Scrolls a list, not the page, to show an element in it.
- * @param {Element|null} element Element to show.
- * @param {HTMLElement} list Scrolling list around it.
+ * @param {Element|null} element - Element to show.
+ * @param {HTMLElement} list - Scrolling list around it.
  */
 function reveal(element, list) {
   if (!element || list.clientHeight === 0) return;
@@ -256,7 +256,7 @@ if (contents instanceof HTMLDetailsElement) {
     }
   });
   // Ignore focus loss to a scrollbar or a non-focusable heading inside.
-  /** @param {EventTarget|null} target Destination of a click or focus change. */
+  /** @param {EventTarget|null} target - Destination of a click or focus change. */
   const dismiss = (target) => {
     if (!wide.matches && target instanceof Node && !contents.contains(target)) {
       contents.open = false;

@@ -159,7 +159,7 @@ const web = new Set([
 ]);
 
 /**
- * @param name The name of a global.
+ * @param name - The name of a global.
  * @returns A page documenting the global, if it is a built-in.
  */
 export function globalUrl(name: string): string | undefined {

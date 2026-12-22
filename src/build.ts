@@ -20,8 +20,8 @@ import { fetchSymbols } from "./symbols.ts";
 /**
  * Documents a project and writes the pages.
  *
- * @param root The project's directory.
- * @param config The configuration.
+ * @param root - The project's directory.
+ * @param config - The configuration.
  * @returns The paths of the files written, relative to the output directory.
  */
 export async function build(

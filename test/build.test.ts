@@ -25,6 +25,7 @@ describe("build", () => {
         out,
         format: "markdown",
       });
+
       expect([
         existsSync(join(out, "stale.md")),
         existsSync(join(out, "guide.md")),
@@ -39,6 +40,7 @@ describe("build", () => {
     const out = mkdtempSync(join(tmpdir(), "typeref-build-"));
     try {
       writeFileSync(join(out, "index.md"), "Handwritten.");
+
       await expect(build(fixture, { out, format: "markdown" })).rejects.toThrow(
         "was not written by typeref",
       );
@@ -53,10 +55,13 @@ describe("build", () => {
     try {
       // A file in the way of a directory fails the build after the index.
       writeFileSync(join(out, "modules"), "");
+
       await expect(build(fixture, { out, format: "markdown" })).rejects.toThrow(
         "EEXIST",
       );
+
       rmSync(join(out, "modules"));
+
       await expect(
         build(fixture, { out, format: "markdown" }),
       ).resolves.toContain("index.md");

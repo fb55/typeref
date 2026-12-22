@@ -24,6 +24,7 @@ describe("generic inheritance", () => {
     const shadow = query(project, "Derived.shadow").signatures![0];
     const methodU = { type: "reference", name: "U", typeParameter: true };
     const methodT = { type: "reference", name: "T", typeParameter: true };
+
     expect(query(project, "Direct.field").type).toStrictEqual(string);
     expect(
       query(project, "Direct.constructor").signatures![0].parameters[0].type,
@@ -46,6 +47,7 @@ describe("generic inheritance", () => {
     const boolean = { type: "intrinsic", name: "boolean" };
     const method = query(project, "PartialDefaults.method").signatures![0];
     const methodT = { type: "reference", name: "T", typeParameter: true };
+
     expect(query(project, "Defaults.field").type).toStrictEqual(string);
     expect(query(project, "Defaults.list").type).toStrictEqual({
       type: "array",
@@ -65,6 +67,7 @@ describe("generic inheritance", () => {
 
   it("leaves names in the clause that infers them to the outer scope", () => {
     const string = { type: "intrinsic", name: "string" };
+
     expect(query(project, "Instantiated.field").type).toMatchObject({
       type: "conditional",
       checkType: string,
@@ -92,6 +95,7 @@ describe("generic inheritance", () => {
         roots: [directory],
       });
       const string = { type: "intrinsic", name: "string" };
+
       expect([
         query(merged, "Defaults.field").type,
         query(merged, "Defaults.list").type,
@@ -108,6 +112,7 @@ describe("generic inheritance", () => {
         ? type.signature.parameters[0].comment
         : undefined;
     });
+
     expect(descriptions).toMatchObject([
       [{ text: "The first's." }],
       [{ text: "The second's." }],
@@ -121,6 +126,7 @@ describe("syntax errors", () => {
     try {
       const file = join(directory, "index.d.ts");
       writeFileSync(file, "export interface Foo { bar():");
+
       expect(() =>
         convert({
           name: "p",
@@ -177,6 +183,7 @@ describe("exports", () => {
 
   it("references a module that exports itself as a namespace", () => {
     const self = fixture(["self"]);
+
     expect(query(self, "self").target).toBe(self.modules[0].id);
   });
 
@@ -224,6 +231,7 @@ describe("classes and interfaces", () => {
 
   it("documents accessors with their getter and setter", () => {
     const size = query(project, "Base.size");
+
     expect([
       size.getSignature?.returns,
       size.setSignature?.parameters,
@@ -262,6 +270,7 @@ describe("classes and interfaces", () => {
 
   it("documents call, construct and index signatures", () => {
     const indexed = query(project, "Indexed");
+
     expect([
       indexed.signatures!.map((signature) => signature.name),
       indexed.indexSignatures![0].returns,
@@ -273,6 +282,7 @@ describe("classes and interfaces", () => {
 
   it("documents the exports of modules a type alias of `typeof` a namespace import adds", () => {
     const wrapper = query(fixture(["heritage"]), "Wrapper");
+
     expect(
       wrapper.children!.map((child) => [child.kind, child.name]),
     ).toStrictEqual([
@@ -288,6 +298,7 @@ describe("comments", () => {
 
   it("gives parameters and type parameters their tags' text", () => {
     const [signature] = query(project, "format").signatures!;
+
     expect([
       signature.typeParameters![0].comment,
       signature.parameters.map((parameter) => [
@@ -309,6 +320,7 @@ describe("comments", () => {
     const targets = query(project, "linked").comment!.summary.flatMap((part) =>
       part.kind === "inline-tag" ? [[part.text, part.target]] : [],
     );
+
     expect(targets).toStrictEqual([
       [
         "Target.member",
@@ -445,6 +457,7 @@ describe("members", () => {
 
   it("keeps members named like signatures apart from signatures", () => {
     const keyed = query(project, "Keyed");
+
     expect([
       keyed.children!.map((child) => child.name),
       keyed.indexSignatures!.length,
@@ -501,6 +514,7 @@ describe("chains across files", () => {
 
   it("gives inherited accessors the comments of their kind", () => {
     const value = query(project, "Override.value");
+
     expect([
       value.getSignature?.comment?.summary,
       value.setSignature?.comment?.summary,
@@ -550,6 +564,7 @@ describe("overrides", () => {
 
   it("inherits members two bases declare from the first", () => {
     const method = find("overrides.Both.f");
+
     expect([
       method.inheritedFrom?.type === "reference" && method.inheritedFrom.name,
       method.overwrites,
@@ -596,6 +611,7 @@ describe("round 8", () => {
 
   it("hides hidden index signatures of object types", () => {
     const { type } = query(project, "Dictionary");
+
     expect(
       type?.type === "object" && type.declaration.indexSignatures,
     ).toStrictEqual([]);
@@ -629,6 +645,7 @@ describe("round 9", () => {
     const project = fixture(["round9-entry", "exports"], {
       shouldDocumentUnexported: true,
     });
+
     expect(
       project.modules[0].children!.map((child) => child.name),
     ).toStrictEqual(["helpers", "Options"]);
@@ -649,6 +666,7 @@ describe("round 10", () => {
       const helpers = project.modules.find(
         (module) => module.name === "round10-helpers",
       )!;
+
       expect(
         root.children!.find((child) => child.name === "helpers")!.target,
       ).toBe(helpers.id);
@@ -660,6 +678,7 @@ describe("round 10", () => {
       "round10-root",
       "round10-helpers",
     ]).modules;
+
     expect(
       root.children!.find((child) => child.name === "linked")!.comment!
         .summary[1],
@@ -668,6 +687,7 @@ describe("round 10", () => {
 
   it("keeps re-exports of interfaces with hidden call signatures", () => {
     const project = fixture(["round10-root"]);
+
     expect(query(project, "OtherFactory").target).toBe(
       query(project, "Factory").id,
     );
@@ -695,6 +715,7 @@ describe("round 13", () => {
 
   it("keeps readonly on index signatures", () => {
     const { type } = query(project, "Config");
+
     expect(
       type?.type === "object" && type.declaration.indexSignatures![0].readonly,
     ).toBe(true);
@@ -702,6 +723,7 @@ describe("round 13", () => {
 
   it("hides hidden call signatures of object types", () => {
     const { type } = query(project, "Callable");
+
     expect(type?.type === "object" && type.declaration.signatures).toHaveLength(
       1,
     );
@@ -767,6 +789,7 @@ describe("round 19", () => {
 describe("round 20", () => {
   it("links to members of objects tagged @enum", () => {
     const project = fixture(["round20"]);
+
     expect(
       query(project, "open").signatures![0].comment!.summary[1],
     ).toMatchObject({
@@ -786,6 +809,7 @@ describe("round 24", () => {
     "describes the parameters of function-typed properties like %s",
     (name) => {
       const { type } = query(fixture(["round24"]), name);
+
       expect(
         type?.type === "function" && type.signature.parameters[0].comment,
       ).toStrictEqual([{ kind: "text", text: "The input." }]);
@@ -835,6 +859,7 @@ describe("round 33", () => {
 describe("round 36", () => {
   it("links type queries of namespaces to them", () => {
     const project = fixture(["round36"]);
+
     expect(query(project, "Tools").type).toMatchObject({
       type: "query",
       target: { kind: "declaration", id: query(project, "tools").id },
@@ -865,6 +890,7 @@ describe("round 39", () => {
 describe("round 40", () => {
   it("resolves links of comments copied from bases where they are written", () => {
     const project = fixture(["round40"]);
+
     expect(
       query(project, "Child.run").signatures![0].comment!.summary[1],
     ).not.toMatchObject({
@@ -877,6 +903,7 @@ describe("round 42", () => {
   it("links members of namespace imports in comments as in types", () => {
     const project = fixture(["round42", "round42-values"]);
     const [signature] = query(project, "round42.parse").signatures!;
+
     expect(signature.comment!.summary[1]).toMatchObject({
       target: (signature.parameters[0].type as { target: unknown }).target,
     });
@@ -886,6 +913,7 @@ describe("round 42", () => {
 describe("round 43", () => {
   it("links members of documented declarations through namespace imports", () => {
     const project = fixture(["round43"]);
+
     expect(
       query(project, "use").signatures![0].comment!.summary[1],
     ).toMatchObject({
@@ -914,6 +942,7 @@ describe("round 45", () => {
             Boolean(child.flags.static) === (kind === "static"),
         )!.id,
     );
+
     expect(
       query(project, "use").signatures![0].comment!.summary.flatMap((part) =>
         part.kind === "inline-tag" && part.target?.kind === "declaration"
@@ -951,6 +980,7 @@ describe("round 49", () => {
 describe("round 61", () => {
   it("leaves links through imports to undocumented declarations unresolved", () => {
     const project = fixture(["round61", "round61-other"]);
+
     expect(
       query(project, "round61.use").signatures![0].comment!.summary[1],
     ).not.toHaveProperty("target");
@@ -972,6 +1002,7 @@ describe("Node.js modules", () => {
     const [parameter] = query(project, "close").signatures![0].parameters;
     const [source, web] = query(project, "pipe").signatures![0].parameters;
     const [streams] = query(project, "streams").signatures!;
+
     expect([
       stream.extends?.[0],
       stream.children ?? [],
@@ -1059,6 +1090,7 @@ describe("Node.js modules", () => {
 
   it("links default-imported EventEmitter to its section, constants to their page", () => {
     const [emit] = query(fixture(["builtins"]), "emit").signatures!;
+
     expect([emit.parameters[0].type, emit.returns]).toMatchObject([
       {
         name: "DefaultEmitter",
@@ -1077,6 +1109,7 @@ describe("Node.js modules", () => {
   it("links capitalized namespace imports to the module's page", () => {
     const [bytes] = query(fixture(["builtins"]), "bytes").signatures!;
     const page = { kind: "url", url: "https://nodejs.org/api/buffer.html" };
+
     expect([bytes.returns, bytes.comment?.summary[1]]).toMatchObject([
       { type: "query", target: page },
       { text: "Buffers", target: page },

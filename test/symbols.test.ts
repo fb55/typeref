@@ -74,6 +74,7 @@ describe("fetchSymbols", () => {
           new Map([["Node", `http://127.0.0.1:${port}/api/${path}`]]),
         ],
       ]);
+
     // Only a 404 drops it: the site no longer publishes one.
     expect(results).toStrictEqual([
       index("Node.html"),

@@ -67,7 +67,7 @@ interface Scope {
 }
 
 /**
- * @param node A declaration statement, possibly wrapped in `export`.
+ * @param node - A declaration statement, possibly wrapped in `export`.
  * @returns The declaration.
  */
 function unwrap(node: Node): Node {
@@ -82,13 +82,13 @@ function unwrap(node: Node): Node {
 const constDeclarators = new WeakSet<Node>();
 
 /**
- * @param node A variable's declarator.
+ * @param node - A variable's declarator.
  * @returns Whether the variable is declared `const`.
  */
 export const isConst = (node: Node): boolean => constDeclarators.has(node);
 
 /**
- * @param node A declaration.
+ * @param node - A declaration.
  * @returns The names it declares, and the nodes declaring each.
  */
 export function declaredNames(node: Node): [string, Node][] {
@@ -123,7 +123,7 @@ export function declaredNames(node: Node): [string, Node][] {
 }
 
 /**
- * @param node An identifier, or a string as `export { "a b" as c }` writes it.
+ * @param node - An identifier, or a string as `export { "a b" as c }` writes it.
  * @returns The name.
  */
 export function nameOf(node: Node): string {
@@ -132,7 +132,7 @@ export function nameOf(node: Node): string {
 }
 
 /**
- * @param specifier A module of Node.js, such as `node:fs/promises`.
+ * @param specifier - A module of Node.js, such as `node:fs/promises`.
  * @returns Its page in Node.js's docs: `fs`, as Node.js documents
  *   submodules with their parents, except Web Streams.
  */
@@ -153,8 +153,8 @@ export class Program {
   /**
    * Resolves a module specifier, as TypeScript resolves it for types.
    *
-   * @param file The importing file, or a package's `package.json`.
-   * @param specifier The specifier.
+   * @param file - The importing file, or a package's `package.json`.
+   * @param specifier - The specifier.
    * @returns The declaration file's path, or `undefined` if there is none.
    */
   resolve(file: string, specifier: string): string | undefined {
@@ -176,7 +176,7 @@ export class Program {
   }
 
   /**
-   * @param path The absolute path of a declaration file.
+   * @param path - The absolute path of a declaration file.
    * @returns The file, parsed.
    */
   getFile(path: string): SourceFile {
@@ -211,8 +211,8 @@ export class Program {
   }
 
   /**
-   * @param file The file a specifier is written in.
-   * @param specifier The specifier.
+   * @param file - The file a specifier is written in.
+   * @param specifier - The specifier.
    * @returns The file it resolves to.
    */
   importedFile(file: SourceFile, specifier: string): SourceFile | undefined {
@@ -223,8 +223,8 @@ export class Program {
   /**
    * Collects a file's or namespace's declarations, imports and exports.
    *
-   * @param file The file.
-   * @param container A namespace declaration, or `undefined` for the file.
+   * @param file - The file.
+   * @param container - A namespace declaration, or `undefined` for the file.
    * @returns The scope.
    */
   private scopeOf(file: SourceFile, container: Node | undefined): Scope {
@@ -348,8 +348,8 @@ export class Program {
   }
 
   /**
-   * @param file The file.
-   * @param containers The namespaces to list the exports of the innermost
+   * @param file - The file.
+   * @param containers - The namespaces to list the exports of the innermost
    *   of, outermost first; none for the file.
    * @returns The names the file or namespace exports, in order.
    */
@@ -380,9 +380,9 @@ export class Program {
   }
 
   /**
-   * @param file The file.
-   * @param name An exported name.
-   * @param containers The namespaces to look in the innermost of, outermost
+   * @param file - The file.
+   * @param name - An exported name.
+   * @param containers - The namespaces to look in the innermost of, outermost
    *   first; none for the file.
    * @returns The explicit export statement for the name, if there is one.
    */
@@ -395,9 +395,9 @@ export class Program {
   }
 
   /**
-   * @param file The file.
-   * @param name An exported name.
-   * @param containers The namespaces to look in the innermost of, outermost
+   * @param file - The file.
+   * @param name - An exported name.
+   * @param containers - The namespaces to look in the innermost of, outermost
    *   first; none for the file.
    * @returns Whether the name is exported as a type only: `export type { A }`
    *   or `export { type A }`.
@@ -422,9 +422,9 @@ export class Program {
   /**
    * Finds what a file or namespace exports under a name.
    *
-   * @param file The file.
-   * @param name The exported name.
-   * @param containers The namespaces to look in the innermost of, outermost
+   * @param file - The file.
+   * @param name - The exported name.
+   * @param containers - The namespaces to look in the innermost of, outermost
    *   first; none for the file.
    * @returns The symbol, or `undefined` if nothing is exported under the name.
    */
@@ -495,9 +495,9 @@ export class Program {
   }
 
   /**
-   * @param file The file a binding is in.
-   * @param binding An import or re-export.
-   * @param name The name the binding has in the file.
+   * @param file - The file a binding is in.
+   * @param binding - An import or re-export.
+   * @param name - The name the binding has in the file.
    * @returns What the binding refers to.
    */
   private follow(
@@ -527,10 +527,10 @@ export class Program {
    * Finds what a name refers to where it is written: in the namespaces it is
    * in, innermost first, then in the file, then among globals.
    *
-   * @param file The file.
-   * @param name The name.
-   * @param containers The namespaces the name is written in, outermost first.
-   * @param isValue Whether the name is a value's, as in `typeof name`, which
+   * @param file - The file.
+   * @param name - The name.
+   * @param containers - The namespaces the name is written in, outermost first.
+   * @param isValue - Whether the name is a value's, as in `typeof name`, which
    *   interfaces and type aliases are not.
    * @returns The symbol.
    */
@@ -565,8 +565,8 @@ export class Program {
   /**
    * Finds a member of a module or namespace, as `A.B` refers to it.
    *
-   * @param symbol The module or namespace.
-   * @param name The member's name.
+   * @param symbol - The module or namespace.
+   * @param name - The member's name.
    * @returns The member, or `undefined` if there is none.
    */
   getMember(symbol: Symbol, name: string): Symbol | undefined {
