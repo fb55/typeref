@@ -868,6 +868,21 @@ describe("accessors", () => {
 });
 
 describe("markdownTree", () => {
+  it("resolves footnotes only within the defining comment", () => {
+    const text = "[^a]\n\n[^a]: note";
+
+    expect(
+      markdownTree([{ kind: "text", text }], link).children[0],
+    ).toMatchObject({
+      children: [{ type: "footnoteReference" }],
+    });
+    expect(
+      markdownTree([{ kind: "text", text: "[^a]" }], link).children[0],
+    ).toMatchObject({
+      children: [{ type: "text", value: "[^a]" }],
+    });
+  });
+
   it.each([
     ["@linkcode", "[iterator]", { type: "inlineCode", value: "[iterator]" }],
     ["@link", "a]b", { type: "text", value: "a]b" }],
