@@ -10,7 +10,9 @@ import {
   parseComment,
 } from "../src/comment.ts";
 
-const parse = (raw: string) => parseComment(raw, () => undefined);
+function parse(raw: string) {
+  return parseComment(raw, () => undefined);
+}
 
 describe("parseComment", () => {
   it.each([

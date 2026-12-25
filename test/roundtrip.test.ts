@@ -31,47 +31,51 @@ for (const file of readdirSync(inject("fixtures"))) {
   );
 }
 
-const print = (write: (printer: TypePrinter) => unknown): string =>
-  plain(
+function print(write: (printer: TypePrinter) => unknown): string {
+  return plain(
     tokens((printer) => {
       write(printer);
     }),
   );
+}
 
 /**
  * @param text - Declarations as a declaration file writes them.
  * @returns The text, as the model keeps it.
  */
-const normalize = (text: string): string =>
-  text
-    // Comments are not part of declarations.
-    .replaceAll(/\/\*[\s\S]*?\*\/|\/\/.*/gu, "")
-    .replace(/^declare /u, "")
-    // The model tells `const` from `let` and `var` only.
-    .replace(/^var /u, "let ")
-    // Auto-accessors are documented as the properties they act as.
-    .replace(/^(?<modifiers>(?:\w+ )*)accessor /u, "$<modifiers>")
-    .replaceAll(/\s+/gu, " ")
-    .replaceAll(/[;,] \}/gu, " }")
-    .replaceAll(/(?<=[[(]) | (?=\])/gu, "")
-    .replace(/;$/u, "")
-    .trim()
-    // Computed keys are named as TypeDoc names them: `[iterator]`, `a`.
-    .replaceAll(/\[Symbol\.(?<name>\w+)\]/gu, "[$<name>]")
-    .replace(
-      /^(?<modifiers>(?:\w+ )*)\["(?<name>\w+)"\]/u,
-      "$<modifiers>$<name>",
-    )
-    // Destructured parameters are named as TypeDoc names them.
-    .replaceAll(/(?<=[(,] ?)\{[^{}]*\}(?=\??:)/gu, "__namedParameters")
-    // Import types are shown by the names they import, linked.
-    .replaceAll(/import\("[^"]*"\)\./gu, "")
-    // The members of object types are sorted (each innermost one here).
-    .replaceAll(
-      /\{ [^{}]* \}/gu,
-      (members) =>
-        `{ ${members.slice(2, -2).split("; ").toSorted().join("; ")} }`,
-    );
+function normalize(text: string): string {
+  return (
+    text
+      // Comments are not part of declarations.
+      .replaceAll(/\/\*[\s\S]*?\*\/|\/\/.*/gu, "")
+      .replace(/^declare /u, "")
+      // The model tells `const` from `let` and `var` only.
+      .replace(/^var /u, "let ")
+      // Auto-accessors are documented as the properties they act as.
+      .replace(/^(?<modifiers>(?:\w+ )*)accessor /u, "$<modifiers>")
+      .replaceAll(/\s+/gu, " ")
+      .replaceAll(/[;,] \}/gu, " }")
+      .replaceAll(/(?<=[[(]) | (?=\])/gu, "")
+      .replace(/;$/u, "")
+      .trim()
+      // Computed keys are named as TypeDoc names them: `[iterator]`, `a`.
+      .replaceAll(/\[Symbol\.(?<name>\w+)\]/gu, "[$<name>]")
+      .replace(
+        /^(?<modifiers>(?:\w+ )*)\["(?<name>\w+)"\]/u,
+        "$<modifiers>$<name>",
+      )
+      // Destructured parameters are named as TypeDoc names them.
+      .replaceAll(/(?<=[(,] ?)\{[^{}]*\}(?=\??:)/gu, "__namedParameters")
+      // Import types are shown by the names they import, linked.
+      .replaceAll(/import\("[^"]*"\)\./gu, "")
+      // The members of object types are sorted (each innermost one here).
+      .replaceAll(
+        /\{ [^{}]* \}/gu,
+        (members) =>
+          `{ ${members.slice(2, -2).split("; ").toSorted().join("; ")} }`,
+      )
+  );
+}
 
 const declarationKinds: Partial<Record<Node["type"], Declaration["kind"]>> = {
   ClassDeclaration: "Class",
@@ -96,26 +100,23 @@ describe("round trip", () => {
       });
       const printed: string[] = [];
       const written: string[] = [];
-      const add = (
+      function add(
         write: (printer: TypePrinter) => unknown,
         node: Node,
         end = node.end,
         prefix = "",
-      ): void => {
+      ): void {
         printed.push(normalize(print(write)));
         written.push(normalize(prefix + text.slice(node.start, end)));
-      };
+      }
       const aliases = new Map<string, string[]>();
       // How many signatures of each kind of each declaration were compared.
       const counts = new Map<string, number>();
-      const take = <Item>(
-        key: string,
-        items: Item[] = [],
-      ): Item | undefined => {
+      function take<Item>(key: string, items: Item[] = []): Item | undefined {
         const index = counts.get(key) ?? 0;
         counts.set(key, index + 1);
         return items[index];
-      };
+      }
 
       /**
        * @param nodes - Statements, or members of a class or interface.
@@ -124,12 +125,12 @@ describe("round trip", () => {
        * @param areExported - Whether all of them are exported, as in
        *   namespaces of declaration files.
        */
-      const compare = (
+      function compare(
         nodes: Node[],
         children: Declaration[],
         parent?: Declaration,
         areExported = false,
-      ): void => {
+      ): void {
         for (const statement of nodes) {
           const node =
             (statement.type === "ExportNamedDeclaration" ||
@@ -166,14 +167,14 @@ describe("round trip", () => {
             else if (statement !== node || areExported) written.push(name);
           }
         }
-      };
+      }
 
-      const top = (
+      function top(
         node: Node,
         statement: Node,
         declaration: Declaration,
         name: string,
-      ): void => {
+      ): void {
         switch (node.type) {
           case "VariableDeclarator": {
             add(
@@ -229,9 +230,9 @@ describe("round trip", () => {
               node,
               node.body.start,
             );
-            for (const member of node.body.members) {
+            for (const enumMember of node.body.members) {
               const memberName = text
-                .slice(member.id.start, member.id.end)
+                .slice(enumMember.id.start, enumMember.id.end)
                 .replaceAll('"', "");
               const child = declaration.children?.find(
                 (candidate) => candidate.name === memberName,
@@ -245,7 +246,7 @@ describe("round trip", () => {
                 if (child.defaultValue !== undefined) {
                   printer.punctuation(` = ${child.defaultValue}`);
                 }
-              }, member);
+              }, enumMember);
             }
             break;
           }
@@ -330,9 +331,9 @@ describe("round trip", () => {
           }
           default:
         }
-      };
+      }
 
-      const member = (node: Node, parent: Declaration): void => {
+      function member(node: Node, parent: Declaration): void {
         switch (node.type) {
           case "TSIndexSignature": {
             const value = take(`${parent.id} index`, parent.indexSignatures);
@@ -406,7 +407,7 @@ describe("round trip", () => {
           if (value) printer.signature(value, "", true);
           else if (child.type) printer.punctuation(": ").type(child.type);
         }, node);
-      };
+      }
 
       const children = project.modules[0].children ?? [];
       const { body } = parseSync(path, text).program;

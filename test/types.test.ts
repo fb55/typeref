@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { Type } from "../src/model.ts";
 import { plain, tokens } from "../src/render/types.ts";
 
-const name = (text: string): Type => ({ type: "reference", name: text });
+function name(text: string): Type {
+  return { type: "reference", name: text };
+}
 const fn: Type = {
   type: "function",
   signature: {
@@ -13,8 +15,8 @@ const fn: Type = {
   },
 };
 const union: Type = { type: "union", types: [name("A"), name("B")] };
-const print = (type: Type, shouldHideParameterTypes = false) =>
-  plain(
+function print(type: Type, shouldHideParameterTypes = false) {
+  return plain(
     tokens(
       (printer) => {
         printer.type(type);
@@ -22,6 +24,7 @@ const print = (type: Type, shouldHideParameterTypes = false) =>
       { shouldHideParameterTypes },
     ),
   );
+}
 
 describe("TypePrinter", () => {
   it.each<[string, Type, string]>([

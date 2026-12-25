@@ -221,8 +221,9 @@ interface SearchEntry {
   parent?: string;
 }
 
-const meta = (key: string, value: string): Result =>
-  h("meta", { name: key, content: value });
+function meta(key: string, value: string): Result {
+  return h("meta", { name: key, content: value });
+}
 
 function listOf<Item>(items: Item[], render: (item: Item) => Result): Result {
   return h(
@@ -231,11 +232,13 @@ function listOf<Item>(items: Item[], render: (item: Item) => Result): Result {
   );
 }
 
-const linkItem = (
+function linkItem(
   href: string | undefined,
   label: Child,
   current?: string,
-): Result => h("li", h("a", { href, "aria-current": current }, label));
+): Result {
+  return h("li", h("a", { href, "aria-current": current }, label));
+}
 
 function overloads(member: Declaration): Signature[] {
   return member.kind === "Accessor"

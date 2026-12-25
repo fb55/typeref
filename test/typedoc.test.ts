@@ -6,43 +6,54 @@ import type { Declaration } from "../src/model.ts";
 import { blockTags } from "../src/render/shared.ts";
 import { fixture, query } from "./helpers.ts";
 
-const parse = (raw: string) => parseComment(raw, () => undefined);
+function parse(raw: string) {
+  return parseComment(raw, () => undefined);
+}
 
-const text = (value: string) => [{ kind: "text", text: value }];
+function text(value: string) {
+  return [{ kind: "text", text: value }];
+}
 
 /**
  * @param declaration - A declaration.
  * @returns The targets of the links in its summary.
  */
-const linkTargets = (declaration: Declaration) =>
-  declaration.comment!.summary.flatMap((part) =>
+function linkTargets(declaration: Declaration) {
+  return declaration.comment!.summary.flatMap((part) =>
     part.kind === "inline-tag" ? [part.target] : [],
   );
+}
 
 /**
  * @param declaration - A declaration.
  * @returns A link target for it.
  */
-const to = (declaration: Declaration) => ({
-  kind: "declaration",
-  id: declaration.id,
-});
+function to(declaration: Declaration) {
+  return {
+    kind: "declaration",
+    id: declaration.id,
+  };
+}
 
 /**
  * @param declaration - A declaration.
  * @param name - The name of a member, or of a member of its object type.
  * @returns The member.
  */
-const member = (declaration: Declaration, name: string) => {
+function member(declaration: Declaration, name: string) {
   const { type } = declaration;
   return (declaration.children ??
     (type?.type === "object" ? type.declaration.children : []))!.find(
     (child) => child.name === name,
   )!;
-};
+}
 
-const children = (name: string) =>
-  fixture([name]).modules[0].children!.map((child) => [child.kind, child.name]);
+function children(name: string) {
+  return fixture([name]).modules[0].children!.map((child) => [
+    child.kind,
+    child.name,
+  ]);
+}
 
 describe("default exports", () => {
   // #1903
@@ -290,11 +301,12 @@ describe("links", () => {
     ["Alias", ["default"], ["other"]],
     ["Nested", [], ["prop", "nested", "here"]],
   ])("links to members of object types from %s", (name, from, path) => {
-    const walk = (names: string[]) =>
-      names.reduce(
+    function walk(names: string[]) {
+      return names.reduce(
         (declaration, step) => member(declaration, step),
         query(project, name),
       );
+    }
 
     expect(linkTargets(walk(from))).toStrictEqual([to(walk(path))]);
   });

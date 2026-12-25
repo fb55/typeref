@@ -403,10 +403,11 @@ describe("namespaces", () => {
   });
 });
 
-const names = (shouldDocumentUnexported: boolean) =>
-  fixture(["heritage"], {
+function names(shouldDocumentUnexported: boolean) {
+  return fixture(["heritage"], {
     shouldDocumentUnexported,
   }).modules[0].children!.map((child) => child.name);
+}
 
 describe("dependencies", () => {
   it("documents declarations used but not exported, if asked to", () => {
@@ -545,7 +546,7 @@ describe("diamonds", () => {
 
 describe("overrides", () => {
   const project = fixture(["overrides", "overrides-base"]);
-  const find = (path: string) => {
+  function find(path: string) {
     const [module, ...rest] = path.split(".");
     return query(
       {
@@ -554,7 +555,7 @@ describe("overrides", () => {
       },
       rest.join("."),
     );
-  };
+  }
 
   it("extends the instances of classes in interfaces", () => {
     expect(

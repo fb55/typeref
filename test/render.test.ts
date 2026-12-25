@@ -344,12 +344,12 @@ describe("renderHtml", () => {
 
   it("splits only what it documents, as each use needs", async () => {
     const directory = join(inject("fixtures"), "split-declarations");
-    const write = (path: string, text: string): string => {
+    function write(path: string, text: string): string {
       const file = join(directory, path);
       mkdirSync(join(file, ".."), { recursive: true });
       writeFileSync(file, text);
       return file;
-    };
+    }
     try {
       write(
         "node_modules/dep/package.json",
@@ -400,8 +400,9 @@ export declare namespace merged { const x: number }`,
       });
       const files = await renderHtml(project);
       const children = project.modules[0].children ?? [];
-      const named = (name: string) =>
-        children.filter((child) => child.name === name);
+      function named(name: string) {
+        return children.filter((child) => child.name === name);
+      }
       const paths = [...files.keys()];
 
       // `export type` exports only the interface.
@@ -907,8 +908,9 @@ describe("markdownTree", () => {
  * @param target - A link's target.
  * @returns The URL of a URL target.
  */
-const link = (target: Target): string | undefined =>
-  target.kind === "url" ? target.url : undefined;
+function link(target: Target): string | undefined {
+  return target.kind === "url" ? target.url : undefined;
+}
 
 describe("comment Markdown", () => {
   it("keeps a ! before a link out of it", () => {

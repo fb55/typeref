@@ -193,8 +193,9 @@ function* tokenize(text: string): Generator<Token> {
  * @param code - A fenced block.
  * @returns The block, with `*\/` written as comments must escape it.
  */
-const unescapeCode = (code: string): string =>
-  code.replaceAll(String.raw`*\/`, "*/");
+function unescapeCode(code: string): string {
+  return code.replaceAll(String.raw`*\/`, "*/");
+}
 
 /**
  * Removes whitespace at the start and end of content, and merges text.

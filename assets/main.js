@@ -212,8 +212,9 @@ function reveal(element, list) {
 }
 
 if (site instanceof HTMLElement) {
-  const showCurrent = () =>
+  function showCurrent() {
     reveal(site.querySelector("[aria-current=page]"), site);
+  }
   // The drawer is modal: the page behind it is inert while it is open.
   const page = document.querySelectorAll(
     "body > :not(.layout, dialog), .layout > :not(#Site-Navigation)",
@@ -257,11 +258,11 @@ if (contents instanceof HTMLDetailsElement) {
   });
   // Ignore focus loss to a scrollbar or a non-focusable heading inside.
   /** @param {EventTarget|null} target - Destination of a click or focus change. */
-  const dismiss = (target) => {
+  function dismiss(target) {
     if (!wide.matches && target instanceof Node && !contents.contains(target)) {
       contents.open = false;
     }
-  };
+  }
   document.addEventListener("click", (event) => dismiss(event.target));
   contents.addEventListener("focusout", (event) =>
     dismiss(event.relatedTarget),
@@ -277,7 +278,7 @@ if (contents instanceof HTMLDetailsElement) {
 // The section in view, which CSS highlights, for assistive technology too,
 // kept in view in the contents' list.
 if (CSS.supports("scroll-target-group: auto")) {
-  const sync = () => {
+  function sync() {
     setTimeout(() => {
       const current = document.querySelector(".toc a:target-current");
       for (const link of document.querySelectorAll(".toc a")) {
@@ -286,7 +287,7 @@ if (CSS.supports("scroll-target-group: auto")) {
       const list = current?.closest(".toc-list");
       if (list instanceof HTMLElement) reveal(current, list);
     }, 0);
-  };
+  }
   sync();
   document.addEventListener("scrollend", sync);
   addEventListener("hashchange", sync);
