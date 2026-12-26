@@ -11,6 +11,7 @@ import GithubSlugger, { slug as toSlug } from "github-slugger";
 
 import {
   compareDeclarations,
+  kindDirectories,
   mergedRank,
   type Declaration,
   type Kind,
@@ -21,18 +22,6 @@ import { PageAnchors } from "./anchors.ts";
 import { isCategorized, sections, type Section } from "./shared.ts";
 
 export type { PageAnchors } from "./anchors.ts";
-
-/** The directories of pages, by kind. */
-const directories: Partial<Record<Kind, string>> = {
-  Class: "classes",
-  Interface: "interfaces",
-  Enum: "enums",
-  Module: "modules",
-  Namespace: "modules",
-  TypeAlias: "types",
-  Function: "functions",
-  Variable: "variables",
-};
 
 export interface Page {
   /** The page's path, relative to the output directory. */
@@ -102,7 +91,7 @@ function staticFirst(left: Declaration, right: Declaration): number {
  *   one (type aliases and variables do).
  */
 export function objectMembers(declaration: Declaration): Declaration[] {
-  return directories[declaration.kind] !== undefined &&
+  return kindDirectories[declaration.kind] !== undefined &&
     declaration.type?.type === "object"
     ? (declaration.type.declaration.children ?? [])
     : [];
@@ -261,14 +250,14 @@ export class Router {
     this.byId.set(declaration.id, declaration);
     if (parent) this.parents.set(declaration, parent);
     if (declaration.kind === "Reference") return;
-    const directory = directories[declaration.kind];
+    const directory = kindDirectories[declaration.kind];
     let page = parentPage;
     if (directory === undefined) {
       // Members are anchors on the page of the nearest declaration with one.
       const names = [declaration.name];
       for (
         let ancestor = parent;
-        ancestor && directories[ancestor.kind] === undefined;
+        ancestor && kindDirectories[ancestor.kind] === undefined;
         ancestor = this.parents.get(ancestor)
       ) {
         names.unshift(ancestor.name);
@@ -484,7 +473,8 @@ export class Router {
    */
   hasPage(declaration: Declaration): boolean {
     return (
-      directories[declaration.kind] !== undefined && this.urls.has(declaration)
+      kindDirectories[declaration.kind] !== undefined &&
+      this.urls.has(declaration)
     );
   }
 

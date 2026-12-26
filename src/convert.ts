@@ -27,6 +27,7 @@ import { parseComment } from "./comment.ts";
 import { globalUrl } from "./globals.ts";
 import {
   compareDeclarations,
+  kindDirectories,
   mergedRank,
   type Comment,
   type Declaration,
@@ -81,17 +82,6 @@ export interface ConvertOptions {
 }
 
 type Declared = Extract<Symbol, { kind: "declaration" }>;
-
-/** Directories of TypeDoc's sites, by kind: where a dependency's page is. */
-const kindDirectories: Partial<Record<Kind, string>> = {
-  Class: "classes",
-  Interface: "interfaces",
-  Enum: "enums",
-  Namespace: "modules",
-  TypeAlias: "types",
-  Function: "functions",
-  Variable: "variables",
-};
 
 /** What may stand between a doc comment and the declaration it is for. */
 const modifiersPattern =
