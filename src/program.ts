@@ -4,7 +4,7 @@
  *
  * @module
  */
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { isBuiltin } from "node:module";
 
 import { parseSync, type Node, type Program as Ast } from "oxc-parser";
@@ -158,14 +158,7 @@ export class Program {
    * @returns The declaration file's path, or `undefined` if there is none.
    */
   resolve(file: string, specifier: string): string | undefined {
-    const { path } = this.resolver.resolveDtsSync(file, specifier);
-    // Without `types` in `exports`, the declarations are next to the script.
-    const declarations = path?.replace(/\.(?<type>[mc]?)js$/u, ".d.$<type>ts");
-    return declarations !== undefined &&
-      declarations !== path &&
-      existsSync(declarations)
-      ? declarations
-      : path;
+    return this.resolver.resolveDtsSync(file, specifier).path;
   }
 
   /**
