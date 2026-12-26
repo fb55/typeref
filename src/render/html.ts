@@ -497,8 +497,7 @@ class HtmlWriter {
     }
   }
 
-  private addAlias(element: Element, alias: string | undefined): void {
-    if (alias === undefined || alias === element.properties.id) return;
+  private addAlias(element: Element, alias: string): void {
     this.aliases.push(() => {
       if (this.anchors.used.has(alias)) return;
       this.anchors.used.add(alias);
@@ -911,9 +910,6 @@ class HtmlWriter {
         { id, class: isDeprecated(member) ? "deprecated" : undefined },
         href === undefined ? name : h("a", { href }, name),
       );
-      if (url !== undefined && !this.rendered.has(member)) {
-        this.addAlias(term, this.router.legacyIndexAnchor(member));
-      }
       this.rendered.add(member);
       return [
         term,
@@ -1360,7 +1356,6 @@ class HtmlWriter {
         : h("a.anchor", { href: `#${anchor}` }, breakable(member.name)),
       badges(member),
     );
-    this.addAlias(heading, this.router.legacyAnchor(member));
     return h(
       "section",
       {

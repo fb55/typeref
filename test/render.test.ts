@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, inject, it } from "vitest";
 
 import { convert } from "../src/convert.ts";
-import type { Comment, Target } from "../src/model.ts";
+import type { Target } from "../src/model.ts";
 import { loadProject } from "../src/project.ts";
 import { renderHtml } from "../src/render/html.ts";
 import { renderMarkdown } from "../src/render/markdown.ts";
@@ -951,18 +951,6 @@ describe("comment Markdown", () => {
   });
 });
 
-/**
- * @param title - A category's title.
- * @returns A comment putting a member in the category.
- */
-function category(title: string): Comment {
-  return {
-    summary: [],
-    blockTags: [{ tag: "@category", content: [{ kind: "text", text: title }] }],
-    modifierTags: [],
-  };
-}
-
 describe("TypeDoc HTML fragments", () => {
   it("links to overloads and their type parameters, reserving them before headings", async () => {
     const files = await renderHtml({
@@ -1032,9 +1020,7 @@ describe("TypeDoc HTML fragments", () => {
       '<h2 id="properties-2"><span class="fragment-alias" id="properties-1"></span>Properties</h2>',
     );
     expect(options).toContain('<h3 class="member-name" id="properties">');
-    expect(options).toContain(
-      '<h3 class="member-name" id="a-b"><span class="fragment-alias" id="a--b"></span>',
-    );
+    expect(options).toContain('<h3 class="member-name" id="a-b"><a');
     expect(options).toContain('<a class="anchor" href="#ab">a.<wbr>b</a>');
     expect(options).toContain('<a class="anchor" href="#ab-1">ab</a>');
     expect(options.match(/ id="ab-1"/gu)).toHaveLength(1);
@@ -1248,50 +1234,5 @@ describe("TypeDoc HTML fragments", () => {
     expect(readme).toContain('<a href="#install-foo">Install foo</a>');
     expect(readme).toContain('<a href="#install">Install</a>');
     expect(readme.match(/ id="install"/gu)).toHaveLength(1);
-  });
-
-  it("keeps typeref's old anchors for members moved to category pages", async () => {
-    const files = await renderHtml(
-      {
-        name: "p",
-        modules: [
-          {
-            id: 1,
-            kind: "Module",
-            name: "p",
-            flags: {},
-            children: [
-              {
-                id: 2,
-                kind: "Interface",
-                name: "Options",
-                flags: {},
-                children: [
-                  {
-                    id: 3,
-                    kind: "Property",
-                    name: "a  b",
-                    flags: {},
-                    comment: category("A"),
-                  },
-                  {
-                    id: 4,
-                    kind: "Property",
-                    name: "c",
-                    flags: {},
-                    comment: category("B"),
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      { categoryPages: 2 },
-    );
-
-    expect(files.get("interfaces/Options.html")).toContain(
-      '<dt id="a-b"><span class="fragment-alias" id="a--b"></span><a href="Options/a.html#a-b">',
-    );
   });
 });

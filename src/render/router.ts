@@ -116,10 +116,8 @@ export class Router {
   private readonly byId = new Map<number, Declaration>();
   private readonly fileNames = new Set<string>();
   private readonly categories = new Map<Declaration, Page[]>();
-  private readonly legacyAnchors = new Map<Declaration, string>();
   /** Members' anchors on the index of their categories' pages. */
   private readonly indexAnchors = new Map<Declaration, string>();
-  private readonly legacyIndexAnchors = new Map<Declaration, string>();
   private readonly categoryPagesFrom: number;
   /** Anchors used on each page. */
   private readonly sluggers = new Map<string, GithubSlugger>();
@@ -180,32 +178,17 @@ export class Router {
       ]) {
         const id = anchors.reflections.get(member);
         if (id === undefined) continue;
-        const oldUrl = this.urls.get(member);
-        const [url, legacy] = oldUrl?.split("#") ?? [];
-        if (url === page.url && legacy !== undefined) {
-          this.legacyAnchors.set(member, legacy);
+        if (this.urls.get(member)?.startsWith(`${page.url}#`)) {
           this.urls.set(member, `${page.url}#${id}`);
         } else if (
           root &&
           this.categories.has(root) &&
           page.kind !== "category"
         ) {
-          const previous = this.indexAnchors.get(member);
-          if (previous !== undefined && previous !== id) {
-            this.legacyIndexAnchors.set(member, previous);
-          }
           this.indexAnchors.set(member, id);
         }
       }
     }
-  }
-
-  /**
-   * @param member - A member with an HTML fragment.
-   * @returns The fragment originally used by typeref.
-   */
-  legacyAnchor(member: Declaration): string | undefined {
-    return this.legacyAnchors.get(member);
   }
 
   /**
@@ -407,15 +390,6 @@ export class Router {
    */
   indexAnchor(member: Declaration): string | undefined {
     return this.indexAnchors.get(member);
-  }
-
-  /**
-   * @param member - A member documented on the page of its category.
-   * @returns The anchor typeref originally gave it in the index of the
-   *   categories' pages, if TypeDoc's differs.
-   */
-  legacyIndexAnchor(member: Declaration): string | undefined {
-    return this.legacyIndexAnchors.get(member);
   }
 
   /**
