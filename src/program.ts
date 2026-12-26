@@ -351,16 +351,13 @@ export class Program {
    * @param file - The file.
    * @param containers - The namespaces to list the exports of the innermost
    *   of, outermost first; none for the file.
+   * @param seen - The files whose stars were followed already.
    * @returns The names the file or namespace exports, in order.
    */
-  exportNames(file: SourceFile, containers: Node[] = []): string[] {
-    return this.collectExportNames(file, containers, new Set());
-  }
-
-  private collectExportNames(
+  exportNames(
     file: SourceFile,
-    containers: Node[],
-    seen: Set<SourceFile>,
+    containers: Node[] = [],
+    seen: Set<SourceFile> = new Set<SourceFile>(),
   ): string[] {
     if (containers.length === 0) {
       if (seen.has(file)) return [];
@@ -372,7 +369,7 @@ export class Program {
     for (const source of scope.stars) {
       const target = this.importedFile(file, source);
       if (!target) continue;
-      for (const name of this.collectExportNames(target, [], seen)) {
+      for (const name of this.exportNames(target, [], seen)) {
         if (name !== "default" && name !== "export=") names.add(name);
       }
     }
@@ -426,21 +423,14 @@ export class Program {
    * @param name - The exported name.
    * @param containers - The namespaces to look in the innermost of, outermost
    *   first; none for the file.
+   * @param seen - The files whose stars were followed already.
    * @returns The symbol, or `undefined` if nothing is exported under the name.
    */
   getExport(
     file: SourceFile,
     name: string,
     containers: Node[] = [],
-  ): Symbol | undefined {
-    return this.findExport(file, name, containers, new Set());
-  }
-
-  private findExport(
-    file: SourceFile,
-    name: string,
-    containers: Node[],
-    seen: Set<SourceFile>,
+    seen: Set<SourceFile> = new Set<SourceFile>(),
   ): Symbol | undefined {
     if (containers.length === 0) {
       if (seen.has(file)) return undefined;
@@ -467,7 +457,7 @@ export class Program {
     if (name === "default") return undefined;
     for (const source of scope.stars) {
       const target = this.importedFile(file, source);
-      const symbol = target && this.findExport(target, name, [], seen);
+      const symbol = target && this.getExport(target, name, [], seen);
       if (symbol) return symbol;
     }
     return undefined;
