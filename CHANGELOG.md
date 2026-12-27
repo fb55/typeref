@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-- Pages no longer carry the hidden anchors that kept links into sites built
-  with typeref 0.1 and 0.2 working. A link to a member whose anchor changed in
-  0.3.0, such as a property named `a  b`, opens at the top of the page.
+- Newly generated pages no longer include hidden aliases for member anchors
+  from typeref 0.1 and 0.2. For a property named `a  b`, an old link ending
+  in `#a--b` opens at the top of the page. A link ending in `#a-b` still
+  opens at the property.
 
 ## 0.5.0
 
