@@ -45,6 +45,23 @@ export const kindOrder: readonly Kind[] = [
 ];
 
 /**
+ * The directories of pages, by kind, as on TypeDoc's sites: the kinds with
+ * pages of their own.
+ *
+ * @internal
+ */
+export const kindDirectories: Partial<Record<Kind, string>> = {
+  Class: "classes",
+  Interface: "interfaces",
+  Enum: "enums",
+  Module: "modules",
+  Namespace: "modules",
+  TypeAlias: "types",
+  Function: "functions",
+  Variable: "variables",
+};
+
+/**
  * @param left - A declaration.
  * @param right - Another declaration.
  * @returns Their order: by kind, instance members first, then by name.
