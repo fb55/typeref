@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Newly generated pages no longer include hidden aliases for member anchors
+  from typeref 0.1 and 0.2. For a property named `a  b`, an old link ending
+  in `#a--b` opens at the top of the page. A link ending in `#a-b` still
+  opens at the property.
+
 ## 0.5.0
 
 - Constructors that TypeScript 6 leaves out of declaration maps, those after
