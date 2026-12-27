@@ -38,10 +38,10 @@ describe("fetchSymbols", () => {
       other: `http://127.0.0.1:${port}/other/`,
     };
     const cache = mkdtempSync(join(tmpdir(), "typeref-"));
-    const fetchIn = async (next: typeof state) => {
+    async function fetchIn(next: typeof state) {
       state = next;
       return fetchSymbols(links, cache);
-    };
+    }
     const results = [];
     for (const next of ["ok", "unavailable", "page", "unsafe"] as const) {
       results.push(await fetchIn(next));
@@ -67,13 +67,14 @@ describe("fetchSymbols", () => {
     });
     rmSync(cache, { recursive: true });
     // URLs are relative to where the index was redirected to.
-    const index = (path: string) =>
-      new Map([
+    function index(path: string) {
+      return new Map([
         [
           "typeref",
           new Map([["Node", `http://127.0.0.1:${port}/api/${path}`]]),
         ],
       ]);
+    }
 
     // Only a 404 drops it: the site no longer publishes one.
     expect(results).toStrictEqual([

@@ -81,61 +81,74 @@ const syntax: Options = {
   extensions: [gfmToMarkdown({ tablePipeAlign: false })],
 };
 
-const text = (value: string): Text => ({ type: "text", value });
+function text(value: string): Text {
+  return { type: "text", value };
+}
 
-const heading = (level: number, title: string): Heading => ({
-  type: "heading",
-  depth: level as Heading["depth"],
-  children: [text(title)],
-});
+function heading(level: number, title: string): Heading {
+  return {
+    type: "heading",
+    depth: level as Heading["depth"],
+    children: [text(title)],
+  };
+}
 
-const inlineCode = (value: string): InlineCode => ({
-  type: "inlineCode",
-  value,
-});
+function inlineCode(value: string): InlineCode {
+  return {
+    type: "inlineCode",
+    value,
+  };
+}
 
 /**
  * @param url - Where the label links to, if anywhere.
  * @param label - The label.
  * @returns The label, linked to the URL.
  */
-const linked = (
+function linked(
   url: string | undefined,
   label: PhrasingContent,
-): PhrasingContent =>
-  url === undefined ? label : { type: "link", url, children: [label] };
+): PhrasingContent {
+  return url === undefined ? label : { type: "link", url, children: [label] };
+}
 
-const paragraph = (children: PhrasingContent[]): Paragraph => ({
-  type: "paragraph",
-  children,
-});
+function paragraph(children: PhrasingContent[]): Paragraph {
+  return {
+    type: "paragraph",
+    children,
+  };
+}
 
 /**
  * @param titles - The titles of the columns.
  * @param rows - The rows' cells.
  * @returns A table.
  */
-const table = (titles: string[], rows: PhrasingContent[][][]): Table => ({
-  type: "table",
-  children: [titles.map((title) => [text(title)]), ...rows].map((cells) => ({
-    type: "tableRow",
-    children: cells.map((children) => ({ type: "tableCell", children })),
-  })),
-});
+function table(titles: string[], rows: PhrasingContent[][][]): Table {
+  return {
+    type: "table",
+    children: [titles.map((title) => [text(title)]), ...rows].map((cells) => ({
+      type: "tableRow",
+      children: cells.map((children) => ({ type: "tableCell", children })),
+    })),
+  };
+}
 
 /**
  * @param items - The items' text.
  * @returns A bulleted list.
  */
-const bullets = (items: PhrasingContent[][]): List => ({
-  type: "list",
-  spread: false,
-  children: items.map((item) => ({
-    type: "listItem",
+function bullets(items: PhrasingContent[][]): List {
+  return {
+    type: "list",
     spread: false,
-    children: [paragraph(item)],
-  })),
-});
+    children: items.map((item) => ({
+      type: "listItem",
+      spread: false,
+      children: [paragraph(item)],
+    })),
+  };
+}
 
 /**
  * @param signatures - A method's signatures.
@@ -153,11 +166,13 @@ function signaturesType(signatures: Signature[]): Type {
  * @param code - Code.
  * @returns A TypeScript code block.
  */
-const codeBlock = (code: string): Code => ({
-  type: "code",
-  lang: "ts",
-  value: code,
-});
+function codeBlock(code: string): Code {
+  return {
+    type: "code",
+    lang: "ts",
+    value: code,
+  };
+}
 
 /**
  * @param print - Prints code.

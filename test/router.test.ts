@@ -4,21 +4,25 @@ import type { Declaration, Kind, Module, Project } from "../src/model.ts";
 import { Router } from "../src/render/router.ts";
 
 let id = 0;
-const declaration = (
+function declaration(
   kind: Kind,
   name: string,
   children?: Declaration[],
-): Declaration => ({
-  id: id++,
-  kind,
-  name,
-  flags: {},
-  ...(children && { children }),
-});
-const module = (name: string, children: Declaration[]): Module => ({
-  ...declaration("Module", name, children),
-  kind: "Module",
-});
+): Declaration {
+  return {
+    id: id++,
+    kind,
+    name,
+    flags: {},
+    ...(children && { children }),
+  };
+}
+function module(name: string, children: Declaration[]): Module {
+  return {
+    ...declaration("Module", name, children),
+    kind: "Module",
+  };
+}
 
 describe("Router", () => {
   it("routes as TypeDoc does: pages by kind, members as anchors", () => {

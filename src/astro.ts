@@ -141,15 +141,16 @@ function describe(
 export function typerefLoader(options: TyperefLoaderOptions): TyperefLoader {
   const { root, basePath, ...config } = options;
   const base = basePath.replace(/\/?$/u, "/");
-  const hrefOf = (id: string): string =>
-    id === "index" ? base : `${base}${id}/`;
+  function hrefOf(id: string): string {
+    return id === "index" ? base : `${base}${id}/`;
+  }
   return {
     name: "typeref",
     async load(context) {
       const site = fileURLToPath(context.config.root);
       const directory = resolve(site, root);
       const watched = new Set<string>();
-      const update = async (): Promise<void> => {
+      async function update(): Promise<void> {
         const project = loadProject(
           directory,
           config,
@@ -212,7 +213,7 @@ export function typerefLoader(options: TyperefLoaderOptions): TyperefLoader {
         );
         for (const file of files) watched.add(file);
         if (files.length > 0) context.watcher?.add(files);
-      };
+      }
       await update();
       context.logger.info(`Documented ${context.store.keys().length} pages.`);
       const { watcher } = context;
@@ -221,20 +222,20 @@ export function typerefLoader(options: TyperefLoaderOptions): TyperefLoader {
       let timer: NodeJS.Timeout | undefined;
       let running = Promise.resolve();
       // Declarations mid-build may not load; the next change updates.
-      const refresh = async (): Promise<void> => {
+      async function refresh(): Promise<void> {
         try {
           await update();
         } catch (e) {
           context.logger.error(e instanceof Error ? e.message : String(e));
         }
-      };
-      const schedule = (path: string): void => {
+      }
+      function schedule(path: string): void {
         if (!watched.has(path)) return;
         clearTimeout(timer);
         timer = setTimeout(() => {
           running = running.then(refresh);
         }, 100);
-      };
+      }
       for (const event of ["add", "change", "unlink"] as const) {
         watcher.on(event, schedule);
       }

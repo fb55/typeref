@@ -66,7 +66,9 @@ export interface Config {
  * @param config - The configuration.
  * @returns The configuration.
  */
-export const defineConfig = (config: Config): Config => config;
+export function defineConfig(config: Config): Config {
+  return config;
+}
 
 interface PackageJson {
   name?: string;
@@ -82,7 +84,9 @@ interface PackageJson {
  * @returns Whether npm keeps the package from being published: it takes any
  *   truthy `private`, such as parse5's `"true"`.
  */
-const isPrivate = (json: PackageJson): boolean => Boolean(json.private);
+function isPrivate(json: PackageJson): boolean {
+  return Boolean(json.private);
+}
 
 /**
  * @param directory - A directory.

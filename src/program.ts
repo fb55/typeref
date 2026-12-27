@@ -85,7 +85,9 @@ const constDeclarators = new WeakSet<Node>();
  * @param node - A variable's declarator.
  * @returns Whether the variable is declared `const`.
  */
-export const isConst = (node: Node): boolean => constDeclarators.has(node);
+export function isConst(node: Node): boolean {
+  return constDeclarators.has(node);
+}
 
 /**
  * @param node - A declaration.

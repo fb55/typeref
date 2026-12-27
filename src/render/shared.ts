@@ -182,11 +182,11 @@ function describe(
  */
 export function sections(members: Declaration[], owner?: Comment): Section[] {
   const byTitle = new Map<string, Declaration[]>();
-  const add = (title: string, member: Declaration): void => {
+  function add(title: string, member: Declaration): void {
     const list = byTitle.get(title);
     if (list) list.push(member);
     else byTitle.set(title, [member]);
-  };
+  }
   const categorized = isCategorized(members);
   for (const member of members) {
     const titles = titlesOf(member, categorized ? "@category" : "@group");
@@ -377,10 +377,10 @@ export function markdownTree(
  */
 function rebase(tree: Root, base: string): void {
   const nodes: Nodes[] = [];
-  const collect = (node: Nodes): void => {
+  function collect(node: Nodes): void {
     nodes.push(node);
     if ("children" in node) for (const child of node.children) collect(child);
-  };
+  }
   collect(tree);
   const root = /^.*?\/(?:-\/)?blob\/[^/]+\//u.exec(base)?.[0] ?? base;
   // Definitions that images refer to are images too.
@@ -439,10 +439,13 @@ export function inlineMarkdown(
  * @param node - A block.
  * @returns Its text, with its list items and quoted blocks apart.
  */
-const blockText = (node: Nodes): string =>
-  node.type === "list" || node.type === "listItem" || node.type === "blockquote"
+function blockText(node: Nodes): string {
+  return node.type === "list" ||
+    node.type === "listItem" ||
+    node.type === "blockquote"
     ? node.children.map(blockText).join(" ")
     : toString(node);
+}
 
 /**
  * Turns the line breaks of inline content's text into spaces.

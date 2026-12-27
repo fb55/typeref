@@ -137,10 +137,13 @@ export class Sources {
     commentLine?: number,
   ): { file: string; line: number } {
     const map = this.getMap(file);
-    const segmentsOf = (
+    function segmentsOf(
       index: number,
-    ): Exclude<SourceMapSegment, [number]>[] | undefined =>
-      decodedMappings(map!)[index]?.filter((segment) => segment.length !== 1);
+    ): Exclude<SourceMapSegment, [number]>[] | undefined {
+      return decodedMappings(map!)[index]?.filter(
+        (segment) => segment.length !== 1,
+      );
+    }
     // Some names, such as `constructor`, are not mapped: the next mapped line.
     if (map !== undefined) {
       for (let index = line; index <= lastLine; index++) {
@@ -214,11 +217,14 @@ export class Sources {
     if (this.repositories.has(directory)) {
       return this.repositories.get(directory);
     }
-    const git = (...args: string[]): string =>
-      spawnSync("git", args, {
-        cwd: directory,
-        encoding: "utf8",
-      }).stdout?.trim() ?? "";
+    function git(...args: string[]): string {
+      return (
+        spawnSync("git", args, {
+          cwd: directory,
+          encoding: "utf8",
+        }).stdout?.trim() ?? ""
+      );
+    }
     const root = git("rev-parse", "--show-toplevel");
     let repository: Repository | undefined;
     const remote = root && git("remote", "get-url", "origin");

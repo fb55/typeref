@@ -465,5 +465,6 @@ export function tokens(
  * @param tokenList - Tokens.
  * @returns Their text.
  */
-export const plain = (tokenList: Token[]): string =>
-  tokenList.map((token) => token.text).join("");
+export function plain(tokenList: Token[]): string {
+  return tokenList.map((token) => token.text).join("");
+}

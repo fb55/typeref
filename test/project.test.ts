@@ -109,10 +109,11 @@ describe("loadProject", () => {
 
   it("places declarations without mappings, as TypeScript 6 leaves constructors after property initializers, by their comments", () => {
     const project = loadProject(join(fixtures, "unmapped-constructor"));
-    const member = (parent: string, name: string): unknown =>
-      project.modules[0]
+    function member(parent: string, name: string): unknown {
+      return project.modules[0]
         .children!.find((child) => child.name === parent)!
         .children!.find((child) => child.name === name)!.sources;
+    }
 
     expect([
       member("Derived", "constructor"),

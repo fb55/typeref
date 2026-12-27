@@ -14,11 +14,16 @@ describe("Sources", () => {
     ["https://example.com/o/r.git", undefined],
   ])("links files in repositories at %s", (remote, blob) => {
     const root = mkdtempSync(join(tmpdir(), "typeref-"));
-    const git = (...args: string[]): string =>
-      spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
-        cwd: root,
-        encoding: "utf8",
-      }).stdout.trim();
+    function git(...args: string[]): string {
+      return spawnSync(
+        "git",
+        ["-c", "user.name=t", "-c", "user.email=t@t", ...args],
+        {
+          cwd: root,
+          encoding: "utf8",
+        },
+      ).stdout.trim();
+    }
     git("init", "--quiet");
     git("remote", "add", "origin", remote);
     git("commit", "--quiet", "--allow-empty", "--message", "Start");

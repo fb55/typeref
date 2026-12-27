@@ -358,7 +358,7 @@ export class Router {
     // Declarations sharing a name, a type and a value, are indexed as typeref
     // indexed them as one before they had pages of their own: as the one
     // that ranks first, with the members of all, sorted as it sorted them.
-    const groups = (declarations: Declaration[]): Declaration[][] => {
+    function groups(declarations: Declaration[]): Declaration[][] {
       const byName = new Map<string, Declaration[]>();
       for (const declaration of declarations.toSorted(staticFirst)) {
         const group = byName.get(declaration.name);
@@ -380,7 +380,8 @@ export class Router {
         }
         return group;
       });
-    };
+    }
+    // oxlint-disable-next-line func-style -- A declaration does not keep `this`.
     const visit = (group: Declaration[], prefix: string): void => {
       const name = `${prefix}${group[0].name}`;
       const url = group

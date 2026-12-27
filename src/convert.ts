@@ -144,8 +144,9 @@ interface FunctionLike {
  * @param node - A node in it.
  * @returns The node's text.
  */
-const textOf = (file: SourceFile, node: Node): string =>
-  file.text.slice(node.start, node.end);
+function textOf(file: SourceFile, node: Node): string {
+  return file.text.slice(node.start, node.end);
+}
 
 /**
  * @param file - The file a member is in.
@@ -337,8 +338,9 @@ function groupMembers(
  * @param signature - An index signature.
  * @returns The type of its key, to compare signatures by.
  */
-const indexKey = (signature: Signature): string =>
-  JSON.stringify(signature.parameters[0]?.type);
+function indexKey(signature: Signature): string {
+  return JSON.stringify(signature.parameters[0]?.type);
+}
 
 /**
  * @param node - A member.
@@ -347,12 +349,13 @@ const indexKey = (signature: Signature): string =>
  * @returns The key of the group it belongs in: signatures of a kind, static
  *   or instance members of a name.
  */
-const memberKey = (node: Node, name: string, isStatic: boolean): string =>
-  node.type === "TSIndexSignature" ||
-  node.type === "TSCallSignatureDeclaration" ||
-  node.type === "TSConstructSignatureDeclaration"
+function memberKey(node: Node, name: string, isStatic: boolean): string {
+  return node.type === "TSIndexSignature" ||
+    node.type === "TSCallSignatureDeclaration" ||
+    node.type === "TSConstructSignatureDeclaration"
     ? `signature ${node.type}`
     : `${isStatic ? "static" : "instance"} ${name}`;
+}
 
 /**
  * @param node - A member.
@@ -433,8 +436,9 @@ function leadingComment(
 /** Tags that leave what they are on out of the docs. */
 const hidingTags = new Set(["@hidden", "@ignore", "@internal", "@private"]);
 
-const isHidden = (comment: Comment | undefined): boolean =>
-  comment?.modifierTags.some((tag) => hidingTags.has(tag)) === true;
+function isHidden(comment: Comment | undefined): boolean {
+  return comment?.modifierTags.some((tag) => hidingTags.has(tag)) === true;
+}
 
 /**
  * Describes type parameters with a comment's `@typeParam` tags.
@@ -518,7 +522,7 @@ function constructorSignature(
  */
 function relativizeSources(modules: Module[]): void {
   const all: Source[] = [];
-  const visit = (declaration: Declaration): void => {
+  function visit(declaration: Declaration): void {
     all.push(...(declaration.sources ?? []));
     for (const signature of [
       ...(declaration.signatures ?? []),
@@ -529,7 +533,7 @@ function relativizeSources(modules: Module[]): void {
       all.push(...(signature?.sources ?? []));
     }
     for (const child of declaration.children ?? []) visit(child);
-  };
+  }
   for (const module of modules) visit(module);
   // Inherited members may come from dependencies, which do not count.
   const own = all.filter(
@@ -689,10 +693,13 @@ class Converter {
     const kept = new Set<number>();
     for (const module of this.modules) this.hide(module, kept);
     // References and bases left without what they refer to are left out.
-    const isKept = (type: Type): boolean =>
-      type.type !== "reference" ||
-      type.target?.kind !== "declaration" ||
-      kept.has(type.target.id);
+    function isKept(type: Type): boolean {
+      return (
+        type.type !== "reference" ||
+        type.target?.kind !== "declaration" ||
+        kept.has(type.target.id)
+      );
+    }
     for (const id of kept) {
       const declaration = this.byId.get(id)!;
       if (declaration.children) {
@@ -2299,7 +2306,7 @@ class Converter {
       this.lineStarts.set(file, starts);
     }
     const lines = starts;
-    const lineOf = (offset: number): number => {
+    function lineOf(offset: number): number {
       let low = 0;
       let high = lines.length - 1;
       while (low < high) {
@@ -2308,7 +2315,7 @@ class Converter {
         else high = middle - 1;
       }
       return low;
-    };
+    }
     // Declaration maps map names: the position of the name, if there is one.
     const named = node as { id?: Node | null; key?: Node };
     const position = (named.id ?? named.key ?? node).start;
@@ -2784,8 +2791,9 @@ class Converter {
    */
   private hide(declaration: Declaration, kept: Set<number>): void {
     kept.add(declaration.id);
-    const isShown = (holder: { comment?: Comment }): boolean =>
-      !isHidden(holder.comment);
+    function isShown(holder: { comment?: Comment }): boolean {
+      return !isHidden(holder.comment);
+    }
     if (declaration.signatures) {
       declaration.signatures = declaration.signatures.filter(isShown);
     }
@@ -2972,8 +2980,11 @@ function appendBase(group: MemberGroup, base: MemberGroup): void {
  * @param groups - Members of a class or another type.
  * @returns Those of its instances: neither static nor constructors.
  */
-const instanceMembers = (groups: MemberGroup[]): MemberGroup[] =>
-  groups.filter((group) => !group.isStatic && !isConstructorGroup(group));
+function instanceMembers(groups: MemberGroup[]): MemberGroup[] {
+  return groups.filter(
+    (group) => !group.isStatic && !isConstructorGroup(group),
+  );
+}
 
 /**
  * @param item - A declaration or signature.
