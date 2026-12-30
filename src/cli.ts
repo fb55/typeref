@@ -6,6 +6,7 @@
  *
  * @module
  */
+/* oxlint-disable node/no-top-level-await -- Nothing loads the command with `require()`. */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";

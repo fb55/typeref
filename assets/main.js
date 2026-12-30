@@ -53,6 +53,7 @@ function result(entry) {
 async function search(query) {
   // A failed request is made again on the next search.
   index ??= fetch(`${base}assets/search.json`)
+    // oxlint-disable-next-line typescript/promise-function-async -- The chain waits for it already.
     .then((response) => {
       if (!response.ok) throw new Error(response.statusText);
       return response.json();

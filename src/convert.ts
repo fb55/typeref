@@ -409,6 +409,7 @@ function leadingComment(
   let low = 0;
   let high = docComments.length;
   while (low < high) {
+    // oxlint-disable-next-line no-bitwise -- Halves the range, rounded down.
     const middle = (low + high) >> 1;
     if (docComments[middle].end <= node.start) low = middle + 1;
     else high = middle;
@@ -2300,6 +2301,7 @@ class Converter {
       let low = 0;
       let high = lines.length - 1;
       while (low < high) {
+        // oxlint-disable-next-line no-bitwise -- Halves the range, rounded up.
         const middle = (low + high + 1) >> 1;
         if (lines[middle] <= offset) low = middle;
         else high = middle - 1;

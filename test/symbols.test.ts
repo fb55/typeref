@@ -29,6 +29,7 @@ describe("fetchSymbols", () => {
         response.end();
       }
     });
+    // oxlint-disable-next-line promise/avoid-new -- The server only takes a callback.
     await new Promise<void>((resolve) => {
       server.listen(0, "127.0.0.1", resolve);
     });
@@ -62,6 +63,7 @@ describe("fetchSymbols", () => {
       await fetchIn("gone"),
       await fetchIn("unavailable"),
     );
+    // oxlint-disable-next-line promise/avoid-new -- The server only takes a callback.
     await new Promise((resolve) => {
       server.close(resolve);
     });

@@ -302,10 +302,9 @@ describe("links", () => {
     ["Nested", [], ["prop", "nested", "here"]],
   ])("links to members of object types from %s", (name, from, path) => {
     function walk(names: string[]) {
-      return names.reduce(
-        (declaration, step) => member(declaration, step),
-        query(project, name),
-      );
+      let declaration = query(project, name);
+      for (const step of names) declaration = member(declaration, step);
+      return declaration;
     }
 
     expect(linkTargets(walk(from))).toStrictEqual([to(walk(path))]);

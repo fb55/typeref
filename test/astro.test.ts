@@ -47,7 +47,9 @@ describe("typerefLoader", () => {
           entries.delete(id);
         },
       },
+      // oxlint-disable-next-line typescript/require-await -- Astro expects a promise.
       parseData: async ({ data }) => data,
+      // oxlint-disable-next-line typescript/require-await -- Astro expects a promise.
       renderMarkdown: async (markdown, options) => {
         rendered.push(options);
         return { html: markdown, metadata: { imagePaths: ["./logo.svg"] } };
