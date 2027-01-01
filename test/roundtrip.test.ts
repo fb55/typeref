@@ -44,37 +44,35 @@ function print(write: (printer: TypePrinter) => unknown): string {
  * @returns The text, as the model keeps it.
  */
 function normalize(text: string): string {
-  return (
-    text
-      // Comments are not part of declarations.
-      .replaceAll(/\/\*[\s\S]*?\*\/|\/\/.*/gu, "")
-      .replace(/^declare /u, "")
-      // The model tells `const` from `let` and `var` only.
-      .replace(/^var /u, "let ")
-      // Auto-accessors are documented as the properties they act as.
-      .replace(/^(?<modifiers>(?:\w+ )*)accessor /u, "$<modifiers>")
-      .replaceAll(/\s+/gu, " ")
-      .replaceAll(/[;,] \}/gu, " }")
-      .replaceAll(/(?<=[[(]) | (?=\])/gu, "")
-      .replace(/;$/u, "")
-      .trim()
-      // Computed keys are named as TypeDoc names them: `[iterator]`, `a`.
-      .replaceAll(/\[Symbol\.(?<name>\w+)\]/gu, "[$<name>]")
-      .replace(
-        /^(?<modifiers>(?:\w+ )*)\["(?<name>\w+)"\]/u,
-        "$<modifiers>$<name>",
-      )
-      // Destructured parameters are named as TypeDoc names them.
-      .replaceAll(/(?<=[(,] ?)\{[^{}]*\}(?=\??:)/gu, "__namedParameters")
-      // Import types are shown by the names they import, linked.
-      .replaceAll(/import\("[^"]*"\)\./gu, "")
-      // The members of object types are sorted (each innermost one here).
-      .replaceAll(
-        /\{ [^{}]* \}/gu,
-        (members) =>
-          `{ ${members.slice(2, -2).split("; ").toSorted().join("; ")} }`,
-      )
-  );
+  return text
+    // Comments are not part of declarations.
+    .replaceAll(/\/\*[\s\S]*?\*\/|\/\/.*/gu, "")
+    .replace(/^declare /u, "")
+    // The model tells `const` from `let` and `var` only.
+    .replace(/^var /u, "let ")
+    // Auto-accessors are documented as the properties they act as.
+    .replace(/^(?<modifiers>(?:\w+ )*)accessor /u, "$<modifiers>")
+    .replaceAll(/\s+/gu, " ")
+    .replaceAll(/[;,] \}/gu, " }")
+    .replaceAll(/(?<=[[(]) | (?=\])/gu, "")
+    .replace(/;$/u, "")
+    .trim()
+    // Computed keys are named as TypeDoc names them: `[iterator]`, `a`.
+    .replaceAll(/\[Symbol\.(?<name>\w+)\]/gu, "[$<name>]")
+    .replace(
+      /^(?<modifiers>(?:\w+ )*)\["(?<name>\w+)"\]/u,
+      "$<modifiers>$<name>",
+    )
+    // Destructured parameters are named as TypeDoc names them.
+    .replaceAll(/(?<=[(,] ?)\{[^{}]*\}(?=\??:)/gu, "__namedParameters")
+    // Import types are shown by the names they import, linked.
+    .replaceAll(/import\("[^"]*"\)\./gu, "")
+    // The members of object types are sorted (each innermost one here).
+    .replaceAll(
+      /\{ [^{}]* \}/gu,
+      (members) =>
+        `{ ${members.slice(2, -2).split("; ").toSorted().join("; ")} }`,
+    );
 }
 
 const declarationKinds: Partial<Record<Node["type"], Declaration["kind"]>> = {
