@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { Sources } from "../src/source.ts";
 
@@ -13,6 +13,7 @@ describe("Sources", () => {
     ["https://gitlab.com/o/r", "https://gitlab.com/o/r/-/blob"],
     ["https://example.com/o/r.git", undefined],
   ])("links files in repositories at %s", (remote, blob) => {
+    const warn = vi.spyOn(process, "emitWarning").mockReturnValue();
     const root = mkdtempSync(join(tmpdir(), "typeref-"));
     function git(...args: string[]): string {
       return spawnSync(
@@ -29,11 +30,18 @@ describe("Sources", () => {
     git("commit", "--quiet", "--allow-empty", "--message", "Start");
     mkdirSync(join(root, "src"));
     const url = new Sources().url(join(root, "src", "a b.ts"), 3);
+    new Sources().url(join(root, "b.ts"), 1);
     const revision = git("rev-parse", "HEAD");
+    const codes = warn.mock.calls.map(([, options]) => options);
     rmSync(root, { recursive: true });
+    warn.mockRestore();
 
     expect(url).toBe(
       blob === undefined ? undefined : `${blob}/${revision}/src/a%20b.ts#L3`,
+    );
+    // Once per repository, not per directory or instance.
+    expect(codes).toStrictEqual(
+      blob === undefined ? [{ code: "TYPEREF_NO_SOURCE_LINKS" }] : [],
     );
   });
 
