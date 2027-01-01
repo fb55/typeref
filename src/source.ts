@@ -56,6 +56,9 @@ function afterComment(
   return line + (skipped.match(lineBreak)?.length ?? 0);
 }
 
+/** Roots of repositories without links, warned about once per process. */
+const unlinked = new Set<string>();
+
 /** Finds sources through declaration maps, and links to them. */
 export class Sources {
   private readonly maps = new Map<string, TraceMap | undefined>();
@@ -239,6 +242,13 @@ export class Sources {
         url: `https://${groups["host"]}/${groups["path"]}`,
         revision: git("rev-parse", "HEAD"),
       };
+    } else if (root !== "" && !unlinked.has(root)) {
+      unlinked.add(root);
+      process.emitWarning(
+        `No links to the sources in ${root}: its origin remote is not on ` +
+          "GitHub or GitLab.",
+        { code: "TYPEREF_NO_SOURCE_LINKS" },
+      );
     }
     this.repositories.set(directory, repository);
     return repository;
