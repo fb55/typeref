@@ -28,8 +28,7 @@
   "files": [
     "lib",
     "src",
-    "assets",
-    "CHANGELOG.md"
+    "assets"
   ],
   "type": "module",
   "sideEffects": false,
