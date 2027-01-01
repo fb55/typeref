@@ -47,22 +47,25 @@ function result(entry) {
   return item;
 }
 
+/** @returns {Promise<Entry[]>} All symbols. */
+async function loadIndex() {
+  try {
+    const response = await fetch(`${base}assets/search.json`);
+    if (!response.ok) throw new Error(response.statusText);
+    return /** @type {Entry[]} */ (await response.json());
+  } catch (e) {
+    // The next search tries again.
+    index = undefined;
+    message("Search could not be loaded. Try again.");
+    throw e;
+  }
+}
+
 /**
  * @param {string} query - What to search for.
  */
 async function search(query) {
-  // A failed request is made again on the next search.
-  index ??= fetch(`${base}assets/search.json`)
-    // oxlint-disable-next-line typescript/promise-function-async -- The chain waits for it already.
-    .then((response) => {
-      if (!response.ok) throw new Error(response.statusText);
-      return response.json();
-    })
-    .catch((/** @type {unknown} */ e) => {
-      index = undefined;
-      message("Search could not be loaded. Try again.");
-      throw e;
-    });
+  index ??= loadIndex();
   const entries = await index;
   if (input.value !== query) return;
   const needle = query.trim().toLowerCase();
