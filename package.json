@@ -64,7 +64,7 @@
     "mdast-util-to-markdown": "^2.2.6",
     "mdast-util-to-string": "^4.0.0",
     "micromark-extension-gfm": "^3.0.0",
-    "oxc-parser": "^0.164.0",
+    "oxc-parser": "^0.165.1",
     "oxc-resolver": "^11.25.1",
     "shiki": "^4.8.2"
   },
