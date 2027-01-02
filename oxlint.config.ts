@@ -104,7 +104,6 @@ export default defineConfig({
       "no-nested-ternary",
       "unicorn/no-nested-ternary",
       "no-await-in-loop",
-      "promise/prefer-await-to-then",
       "node/no-sync",
       "import/no-nodejs-modules",
       "unicorn/import-style",

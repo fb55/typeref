@@ -233,6 +233,7 @@ export function typerefLoader(options: TyperefLoaderOptions): TyperefLoader {
         if (!watched.has(path)) return;
         clearTimeout(timer);
         timer = setTimeout(() => {
+          // oxlint-disable-next-line promise/prefer-await-to-then -- The next refresh waits for the last one.
           running = running.then(refresh);
         }, 100);
       }

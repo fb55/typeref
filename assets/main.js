@@ -107,6 +107,7 @@ async function search(query) {
 }
 
 input.addEventListener("input", () => {
+  // oxlint-disable-next-line promise/prefer-await-to-then -- The event doesn't wait for the search.
   search(input.value).catch(reportError);
 });
 // Arrow keys traverse the input and results as one list.
