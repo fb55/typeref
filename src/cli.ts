@@ -31,11 +31,13 @@ try {
             typeref?: Config;
           }
         ).typeref ?? {})
-      : ((await import(pathToFileURL(path).href)) as { default?: Config })
+      : // oxlint-disable-next-line node/no-top-level-await -- Nothing loads the command with `require()`.
+        ((await import(pathToFileURL(path).href)) as { default?: Config })
           .default;
   if (config === undefined) {
     throw new Error(`${path} must export the configuration as its default.`);
   }
+  // oxlint-disable-next-line node/no-top-level-await -- Nothing loads the command with `require()`.
   const files = await build(root, config);
   process.stdout.write(
     `Wrote ${files.length} files to ${config.out ?? "docs"}.\n`,

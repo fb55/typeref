@@ -38,6 +38,7 @@ export interface PrintOptions {
  * How tightly types bind; a type is wrapped in parentheses where something
  * binding tighter needs it.
  */
+// oxlint-disable-next-line no-redeclare -- The type of the same name holds the values.
 const Precedence = {
   Conditional: 0,
   Union: 1,

@@ -409,7 +409,7 @@ function leadingComment(
   let low = 0;
   let high = docComments.length;
   while (low < high) {
-    const middle = (low + high) >> 1;
+    const middle = Math.floor((low + high) / 2);
     if (docComments[middle].end <= node.start) low = middle + 1;
     else high = middle;
   }
@@ -2300,7 +2300,7 @@ class Converter {
       let low = 0;
       let high = lines.length - 1;
       while (low < high) {
-        const middle = (low + high + 1) >> 1;
+        const middle = Math.ceil((low + high) / 2);
         if (lines[middle] <= offset) low = middle;
         else high = middle - 1;
       }

@@ -87,8 +87,8 @@ export default defineConfig({
     ],
     "vitest/prefer-lowercase-title": ["error", { ignore: ["describe"] }],
 
-    // Source maps are numbers and bits.
-    ...off("no-magic-numbers", "no-bitwise"),
+    // Positions, limits and the tests' counts are literals.
+    ...off("no-magic-numbers"),
     // ASTs use `null` for absent nodes, the model leaves properties out.
     ...off("unicorn/no-null", "no-undefined", "unicorn/no-useless-undefined"),
     // Conversions switch over kinds of nodes and types, a case each.
@@ -103,24 +103,19 @@ export default defineConfig({
       "no-ternary",
       "no-nested-ternary",
       "unicorn/no-nested-ternary",
-      "unicorn/no-array-reduce",
       "no-await-in-loop",
-      "promise/avoid-new",
-      "promise/prefer-await-to-then",
-      "node/no-top-level-await",
       "node/no-sync",
       "import/no-nodejs-modules",
       "unicorn/import-style",
     ),
-    // Async functions without `await` return their values and errors as promises.
-    ...off("require-await", "typescript/require-await"),
+    // Typescript/require-await also accepts functions that return a promise.
+    ...off("require-await"),
     // Sizes, and orders that do not follow the code's structure.
     ...off(
       "max-params",
       "max-statements",
       "max-lines",
       "max-lines-per-function",
-      "max-classes-per-file",
       "unicorn/max-nested-calls",
       "sort-keys",
       "no-use-before-define",
@@ -138,7 +133,7 @@ export default defineConfig({
       "import/exports-last",
       "import/no-relative-parent-imports",
     ),
-    // The formatter writes hex digits in lowercase.
+    // Contradicts oxfmt, which writes hex digits in lowercase.
     ...off("unicorn/number-literal-case"),
     // TypeScript has the types (and infers them for readonly values and assertions).
     ...off(
@@ -149,55 +144,35 @@ export default defineConfig({
       "typescript/prefer-readonly-parameter-types",
       "typescript/no-unsafe-type-assertion",
       "typescript/no-non-null-assertion",
-      "typescript/promise-function-async",
     ),
-    // Method signatures, mapped types, `{}` and type aliases are chosen for how they check and infer.
-    ...off(
-      "typescript/method-signature-style",
-      "typescript/consistent-indexed-object-style",
-      "typescript/consistent-type-definitions",
-      "typescript/ban-types",
-      "no-redeclare",
-    ),
-    // Functions converting values declare the types they convert.
-    ...off("unicorn/prefer-native-coercion-functions"),
-    // Tests: tables of cases, assertions in helpers, and `toBe(true)` (stricter than `toBeTruthy()`).
+    // Method signatures and `{}` are chosen for how they check and infer.
+    ...off("typescript/method-signature-style", "typescript/ban-types"),
+    // Tests: tables of cases, and assertions in helpers.
     ...off(
       "vitest/prefer-expect-assertions",
       "vitest/require-test-timeout",
       "vitest/no-conditional-in-test",
-      "vitest/no-importing-vitest-globals",
       "vitest/require-hook",
       "vitest/max-expects",
+      // Contradicts vitest/prefer-importing-vitest-globals.
+      "vitest/no-importing-vitest-globals",
+      // Contradicts vitest/valid-title.
       "vitest/prefer-describe-function-title",
+      // Contradict vitest/prefer-strict-boolean-matchers.
       "vitest/prefer-to-be-truthy",
       "vitest/prefer-to-be-falsy",
     ),
   },
   overrides: [
     {
-      // The browser script is a module, marked as one with `export {}`.
+      // Contradicts import/unambiguous: only `export {}` marks the browser script as a module.
       files: ["assets/**"],
       rules: off("unicorn/require-module-specifiers"),
     },
     {
-      // Plain JavaScript has no types to check.
-      files: ["**/*.mjs"],
-      rules: off(
-        "typescript/no-unsafe-argument",
-        "typescript/no-unsafe-assignment",
-        "typescript/no-unsafe-call",
-        "typescript/no-unsafe-member-access",
-        "typescript/no-unsafe-return",
-      ),
-    },
-    {
       // Tests rely on inferred types (codecs' types are long).
       files: ["test/**"],
-      rules: off(
-        "typescript/explicit-function-return-type",
-        "typescript/explicit-module-boundary-types",
-      ),
+      rules: off("typescript/explicit-function-return-type"),
     },
   ],
 });

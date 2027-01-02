@@ -47,21 +47,25 @@ function result(entry) {
   return item;
 }
 
+/** @returns {Promise<Entry[]>} All symbols. */
+async function loadIndex() {
+  try {
+    const response = await fetch(`${base}assets/search.json`);
+    if (!response.ok) throw new Error(response.statusText);
+    return /** @type {Entry[]} */ (await response.json());
+  } catch (e) {
+    // The next search tries again.
+    index = undefined;
+    message("Search could not be loaded. Try again.");
+    throw e;
+  }
+}
+
 /**
  * @param {string} query - What to search for.
  */
 async function search(query) {
-  // A failed request is made again on the next search.
-  index ??= fetch(`${base}assets/search.json`)
-    .then((response) => {
-      if (!response.ok) throw new Error(response.statusText);
-      return response.json();
-    })
-    .catch((/** @type {unknown} */ e) => {
-      index = undefined;
-      message("Search could not be loaded. Try again.");
-      throw e;
-    });
+  index ??= loadIndex();
   const entries = await index;
   if (input.value !== query) return;
   const needle = query.trim().toLowerCase();
@@ -103,6 +107,7 @@ async function search(query) {
 }
 
 input.addEventListener("input", () => {
+  // oxlint-disable-next-line promise/prefer-await-to-then -- The event doesn't wait for the search.
   search(input.value).catch(reportError);
 });
 // Arrow keys traverse the input and results as one list.
